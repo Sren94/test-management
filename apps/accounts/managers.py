@@ -89,6 +89,27 @@ class UserManager(DjangoUserManager.from_queryset(UserQuerySet)):
         extra_fields["must_change_password"] = False
         return self._create_user(username, email, password, **extra_fields)
 
+    def create_admin(self, *, username, email, first_name, last_name):
+        """Creates an admin with a random temporary password and a forced change.
+
+        Used by the panel (createsuperuser, in the terminal, asks for a real password).
+        Returns (user, temp_password): the password is only available here, once.
+        """
+        if not all([username, email, first_name, last_name]):
+            raise ValueError("username, email, first_name and last_name are required.")
+        temp_password = get_random_string(TEMP_PASSWORD_LENGTH, TEMP_PASSWORD_CHARS)
+        user = self._create_user(
+            username,
+            email,
+            temp_password,
+            first_name=first_name,
+            last_name=last_name,
+            is_staff=True,
+            is_superuser=True,
+            must_change_password=True,
+        )
+        return user, temp_password
+
     def reset_password(self, user):
         """Sets a random temporary password, forces a change, and returns it.
 

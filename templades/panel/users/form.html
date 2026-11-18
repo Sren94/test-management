@@ -15,7 +15,8 @@
       <p class="alert alert--error" role="alert" style="margin-top: var(--space-4)">{{ form.non_field_errors.0 }}</p>
     {% endif %}
 
-    <form method="post" novalidate style="margin-top: var(--space-4)">
+    <form method="post" novalidate style="margin-top: var(--space-4)"
+          onsubmit="var c = this.querySelector('[name=is_admin]'); return !c || !c.checked || confirm('Vas a crear un ADMINISTRADOR con acceso total al sistema. ¿Continuar?');">
       {% csrf_token %}
       {% for field in form %}{% include "includes/field.html" %}{% endfor %}
       <div class="form-actions">

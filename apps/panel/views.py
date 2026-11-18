@@ -39,18 +39,28 @@ class UserCreateView(AdminRequiredMixin, FormView):
     extra_context = {
         "title": "Nuevo usuario",
         "intro": (
-            "La contraseña inicial será el nombre de usuario y deberá cambiarla al entrar. "
-            "El equipo y el cargo se asignan después, desde el panel de equipos."
+            "El equipo y el cargo se asignan después, desde el panel de equipos. "
+            "Un administrador no pertenece a equipos."
         ),
         "submit_label": "Crear usuario",
     }
 
     def form_valid(self, form):
-        user = form.save()
-        messages.success(
-            self.request, f"Usuario {user.username} creado. Su contraseña inicial es su usuario."
+        user, temp_password = form.save()
+        if temp_password is None:
+            messages.success(
+                self.request,
+                f"Usuario {user.username} creado. Su contraseña inicial es su usuario.",
+            )
+            return super().form_valid(form)
+        # An admin: show the temporary password ONCE, without redirecting.
+        response = render(
+            self.request,
+            "panel/users/temp_password.html",
+            {"target": user, "temp_password": temp_password, "created_admin": True},
         )
-        return super().form_valid(form)
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class UserUpdateView(AdminRequiredMixin, UpdateView):

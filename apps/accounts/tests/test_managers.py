@@ -73,3 +73,20 @@ def test_mark_password_changed(make_user):
     User.objects.filter(pk=user.pk).mark_password_changed()
     user.refresh_from_db()
     assert user.must_change_password is False
+    
+def test_create_admin_returns_a_temporary_password_and_forces_the_change():
+    user, temp = User.objects.create_admin(
+        username="boss", email="Boss@Example.com", first_name="Boss", last_name="Admin"
+    )
+    assert user.is_superuser and user.is_staff and user.is_admin
+    assert user.must_change_password is True
+    assert user.email == "boss@example.com"
+    assert len(temp) == 10
+    assert user.check_password(temp)
+
+
+def test_create_admin_requires_all_data():
+    with pytest.raises(ValueError):
+        User.objects.create_admin(
+            username="boss", email="boss@example.com", first_name="", last_name="Admin"
+        )
