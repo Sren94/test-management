@@ -226,3 +226,46 @@ class MembershipRemoveView(AdminRequiredMixin, View):
             message += f" Se cerraron {closed} asignación(es) a proyectos de este equipo."
         messages.success(request, message)
         return redirect("panel:team_detail", pk=pk)
+class MembershipMoveView(AdminRequiredMixin, FormView):
+    """Moves someone from THIS team to another one, in a single operation."""
+
+    template_name = "panel/teams/move.html"
+    form_class = MembershipMoveForm
+
+    def get_membership(self):
+        if not hasattr(self, "_membership"):
+            self._membership = get_object_or_404(
+                Membership.objects.select_related("user", "team", "role"),
+                pk=self.kwargs["membership_pk"],
+                team_id=self.kwargs["pk"],
+            )
+        return self._membership
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["membership"] = self.get_membership()
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["membership"] = self.get_membership()
+        return context
+
+    def form_valid(self, form):
+        membership = self.get_membership()
+        origin, user = membership.team, membership.user
+        result = Membership.objects.move(
+            membership, to_team=form.cleaned_data["team"], role=form.cleaned_data["role"]
+        )
+        if result is None:
+            messages.error(self.request, "No se pudo mover a esa persona a ese equipo.")
+        else:
+            new_membership, closed = result
+            message = (
+                f"{user.get_full_name()} fue movido de {origin.name} a "
+                f"{new_membership.team.name} como {new_membership.role.label}."
+            )
+            if closed:
+                message += f" Se cerraron {closed} asignación(es) a proyectos de {origin.name}."
+            messages.success(self.request, message)
+        return redirect("panel:team_detail", pk=origin.pk)

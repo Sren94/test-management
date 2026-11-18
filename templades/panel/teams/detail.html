@@ -48,11 +48,15 @@
                 </form>
               </td>
               <td>
-                <form method="post" action="{% url 'panel:membership_remove' team.pk m.pk %}"
-                      onsubmit="return confirm('¿Quitar a {{ m.user.get_full_name|escapejs }} de este equipo? Sus asignaciones a proyectos de este equipo se cerrarán y quedarán en el historial.');">
-                  {% csrf_token %}
-                  <button class="btn btn--sm btn--danger" type="submit">Quitar</button>
-                </form>
+                <div class="table__actions">
+                  <a class="btn btn--sm btn--secondary"
+                     href="{% url 'panel:membership_move' team.pk m.pk %}">Mover</a>
+                  <form method="post" action="{% url 'panel:membership_remove' team.pk m.pk %}"
+                        onsubmit="return confirm('¿Quitar a {{ m.user.get_full_name|escapejs }} de este equipo? Sus asignaciones a proyectos de este equipo se cerrarán y quedarán en el historial.');">
+                    {% csrf_token %}
+                    <button class="btn btn--sm btn--danger" type="submit">Quitar</button>
+                  </form>
+                </div>
               </td>
             </tr>
           {% empty %}

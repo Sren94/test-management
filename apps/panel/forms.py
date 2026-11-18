@@ -83,3 +83,17 @@ class MembershipRoleForm(forms.Form):
     """Changes the role of one membership."""
 
     role = RoleChoiceField(queryset=Role.objects.all())
+class MembershipMoveForm(forms.Form):
+    """Picks the destination team and the role the person will have there."""
+
+    team = forms.ModelChoiceField(
+        label="Equipo destino",
+        queryset=Team.objects.none(),
+        empty_label="Selecciona un equipo",
+    )
+    role = RoleChoiceField(label="Cargo en el equipo destino", queryset=Role.objects.all())
+
+    def __init__(self, *args, membership, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["team"].queryset = Team.objects.available_for(membership.user).order_by("name")
+        self.fields["role"].initial = membership.role  # keeps the same role by default

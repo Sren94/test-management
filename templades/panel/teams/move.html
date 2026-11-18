@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Mover a otro equipo · Test Management{% endblock %}
+
+{% block content %}
+<main class="page">
+  <section class="card form-card">
+    <h1 class="section-title">Mover a otro equipo</h1>
+    <p class="muted">
+      <strong>{{ membership.user.get_full_name }}</strong> ({{ membership.user.username }})
+      está en <strong>{{ membership.team.name }}</strong> como {{ membership.role.label }}.
+    </p>
+    <p class="access-note">
+      Sus asignaciones a proyectos de {{ membership.team.name }} se cerrarán y quedarán en el
+      historial. En el equipo nuevo no tendrá proyectos asignados.
+    </p>
+
+    {% if form.fields.team.queryset.exists %}
+      <form method="post" novalidate style="margin-top: var(--space-4)">
+        {% csrf_token %}
+        {% for field in form %}{% include "includes/field.html" %}{% endfor %}
+        <div class="form-actions">
+          <button class="btn" type="submit">Mover</button>
+          <a class="btn btn--secondary" href="{% url 'panel:team_detail' membership.team.pk %}">Cancelar</a>
+        </div>
+      </form>
+    {% else %}
+      <p class="muted" style="margin-top: var(--space-4)">
+        No hay otros equipos activos a los que se pueda mover a esta persona.
+      </p>
+      <div class="form-actions">
+        <a class="btn btn--secondary" href="{% url 'panel:team_detail' membership.team.pk %}">Volver</a>
+      </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
