@@ -1,0 +1,6 @@
+<nav class="tabs" aria-label="Secciones del proyecto">
+  <a class="tabs__item {% if active_tab == 'info' %}is-active{% endif %}"
+     href="{% url 'projects:detail' project.pk %}"
+     {% if active_tab == 'info' %}aria-current="page"{% endif %}>Información</a>
+  {# Future sections go here, one link per feature: href="{% url 'projects:...' project.pk %}" #}
+</nav>

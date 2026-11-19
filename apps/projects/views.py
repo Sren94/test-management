@@ -85,6 +85,7 @@ class ProjectDetailView(LoginRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         project = self.object
+        context["active_tab"] = "info"  # which section button is highlighted
         context["assignments"] = (
             ProjectAssignment.objects.current().filter(project=project).with_user()
         )
@@ -154,7 +155,7 @@ class ProjectUpdateView(LoginRequiredMixin, UpdateView):
 
 
 class ProjectStateView(LoginRequiredMixin, View):
-    """Base for archive / reactivate. POST only.
+    """Base for archive / reactivate / assign / unassign. POST only.
 
     Not visible -> 404. Visible but view-only -> 403.
     """
@@ -186,6 +187,8 @@ class ProjectReactivateView(ProjectStateView):
         if Project.objects.filter(pk=project.pk).reactivate():
             messages.success(request, f"Proyecto {project.name} reactivado.")
         return redirect("projects:detail", pk=project.pk)
+
+
 class ProjectAssignView(ProjectStateView):
     def post(self, request, pk):
         project = self.get_project(pk)

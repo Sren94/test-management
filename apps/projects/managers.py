@@ -99,12 +99,19 @@ class ProjectQuerySet(models.QuerySet):
 
 class ProjectManager(models.Manager.from_queryset(ProjectQuerySet)):
     @transaction.atomic
-    def create_with_creator(self, *, name, sisap_folio, team, created_by):
+    def create_with_creator(
+        self, *, name, sisap_folio, team, created_by, test_ticket="", supplies_folio=""
+    ):
         """Creates the project and assigns its creator, in one transaction."""
         from .models import ProjectAssignment
 
         project = self.create(
-            name=name, sisap_folio=sisap_folio, team=team, created_by=created_by
+            name=name,
+            sisap_folio=sisap_folio,
+            test_ticket=test_ticket,
+            supplies_folio=supplies_folio,
+            team=team,
+            created_by=created_by,
         )
         ProjectAssignment.objects.create(project=project, user=created_by)
         return project
@@ -127,6 +134,7 @@ class ProjectAssignmentQuerySet(models.QuerySet):
     def close(self):
         """Closes these assignments but keeps them as history. Returns how many changed."""
         return self.filter(removed_at__isnull=True).update(removed_at=timezone.now())
+
     def of_membership(self, membership):
         """The assignments that depend on a team membership: the person's assignments
         to the projects of that same team."""

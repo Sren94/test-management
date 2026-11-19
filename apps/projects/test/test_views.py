@@ -423,3 +423,91 @@ def test_view_only_users_do_not_see_the_archive_button(login, scenario):
 def test_the_header_menu_links_to_the_archived_projects(login, scenario, sysadmin_client):
     for client in (login(scenario.tester_out), login(scenario.nobody), sysadmin_client):
         assert "Proyectos archivados" in client.get(reverse("home")).content.decode()
+# --- optional fields and section buttons ------------------------------------
+def test_create_saves_the_optional_fields(login, scenario):
+    login(scenario.lead_web).post(
+        reverse(CREATE_URL),
+        new_data(scenario.web, test_ticket="TKT-1", supplies_folio="INS-9"),
+    )
+    project = Project.objects.get(name="Nuevo Proyecto")
+    assert (project.test_ticket, project.supplies_folio) == ("TKT-1", "INS-9")
+
+
+def test_create_works_without_the_optional_fields(login, scenario):
+    login(scenario.lead_web).post(reverse(CREATE_URL), new_data(scenario.web))
+    project = Project.objects.get(name="Nuevo Proyecto")
+    assert (project.test_ticket, project.supplies_folio) == ("", "")
+
+
+def test_the_optional_fields_are_limited_to_30_characters(login, scenario):
+    for field in ("test_ticket", "supplies_folio"):
+        response = login(scenario.lead_web).post(
+            reverse(CREATE_URL), new_data(scenario.web, **{field: "X" * 31})
+        )
+        assert response.status_code == 200
+        assert field in response.context["form"].errors
+    assert not Project.objects.filter(name="Nuevo Proyecto").exists()
+
+
+def test_a_30_character_value_is_accepted(login, scenario):
+    response = login(scenario.lead_web).post(
+        reverse(CREATE_URL), new_data(scenario.web, test_ticket="X" * 30)
+    )
+    assert response.status_code == 302
+
+
+def test_edit_updates_and_clears_the_optional_fields(login, scenario):
+    client = login(scenario.lead_web)
+    base = {"name": "Proyecto Web", "sisap_folio": "W-1"}
+    client.post(edit_url(scenario.p_web), {**base, "test_ticket": "T-5", "supplies_folio": "F-7"})
+    scenario.p_web.refresh_from_db()
+    assert (scenario.p_web.test_ticket, scenario.p_web.supplies_folio) == ("T-5", "F-7")
+    client.post(edit_url(scenario.p_web), base)
+    scenario.p_web.refresh_from_db()
+    assert (scenario.p_web.test_ticket, scenario.p_web.supplies_folio) == ("", "")
+
+
+def test_view_only_users_cannot_change_the_optional_fields(login, scenario):
+    response = login(scenario.tester_out).post(
+        edit_url(scenario.p_web),
+        {"name": "Proyecto Web", "sisap_folio": "W-1", "test_ticket": "HACK"},
+    )
+    assert response.status_code == 403
+    scenario.p_web.refresh_from_db()
+    assert scenario.p_web.test_ticket == ""
+
+
+def test_detail_shows_the_optional_fields(login, scenario):
+    Project.objects.filter(pk=scenario.p_web.pk).update(
+        test_ticket="TKT-1", supplies_folio="INS-9"
+    )
+    page = login(scenario.tester_out).get(
+        reverse("projects:detail", args=[scenario.p_web.pk])
+    ).content.decode()
+    assert "Ticket de pruebas" in page and "TKT-1" in page
+    assert "Folio de insumos" in page and "INS-9" in page
+
+
+def test_detail_shows_the_labels_even_when_the_fields_are_empty(login, scenario):
+    page = login(scenario.lead_web).get(
+        reverse("projects:detail", args=[scenario.p_web.pk])
+    ).content.decode()
+    assert "Ticket de pruebas" in page
+    assert "Folio de insumos" in page
+
+
+def test_the_edit_form_has_the_optional_fields(login, scenario):
+    response = login(scenario.lead_web).get(edit_url(scenario.p_web))
+    form = response.context["form"]
+    assert "test_ticket" in form.fields and "supplies_folio" in form.fields
+    assert form.fields["test_ticket"].required is False
+
+
+def test_the_detail_has_the_information_button_active(login, scenario):
+    response = login(scenario.tester_out).get(
+        reverse("projects:detail", args=[scenario.p_web.pk])
+    )
+    page = response.content.decode()
+    assert response.context["active_tab"] == "info"
+    assert "Información</a>" in page
+    assert "tabs__item is-active" in page

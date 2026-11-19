@@ -135,3 +135,13 @@ def test_archive_and_reactivate_only_change_what_needs_changing(scenario):
     queryset.archive()
     assert queryset.archive() == 0  # already archived
     assert Project.objects.get(pk=scenario.p_mobile.pk).is_active is True
+def test_create_with_creator_accepts_the_optional_fields(scenario):
+    project = Project.objects.create_with_creator(
+        name="Con datos",
+        sisap_folio="N-2",
+        team=scenario.web,
+        created_by=scenario.tester_out,
+        test_ticket="TKT-1",
+        supplies_folio="INS-9",
+    )
+    assert (project.test_ticket, project.supplies_folio) == ("TKT-1", "INS-9")

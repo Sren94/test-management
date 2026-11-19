@@ -8,6 +8,9 @@ class Project(models.Model):
     name = models.CharField(max_length=200)
     # Text, and NOT unique: several projects can share a SISAP folio.
     sisap_folio = models.CharField(max_length=50)
+    # Optional references, shown in the project information.
+    test_ticket = models.CharField(max_length=30, blank=True)
+    supplies_folio = models.CharField(max_length=30, blank=True)
     team = models.ForeignKey("teams.Team", on_delete=models.PROTECT, related_name="projects")
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
