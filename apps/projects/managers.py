@@ -127,6 +127,10 @@ class ProjectAssignmentQuerySet(models.QuerySet):
     def close(self):
         """Closes these assignments but keeps them as history. Returns how many changed."""
         return self.filter(removed_at__isnull=True).update(removed_at=timezone.now())
+    def of_membership(self, membership):
+        """The assignments that depend on a team membership: the person's assignments
+        to the projects of that same team."""
+        return self.filter(project__team_id=membership.team_id, user_id=membership.user_id)
 
 
 class ProjectAssignmentManager(models.Manager.from_queryset(ProjectAssignmentQuerySet)):

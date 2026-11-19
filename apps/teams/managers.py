@@ -117,29 +117,23 @@ class MembershipManager(models.Manager.from_queryset(MembershipQuerySet)):
 
     @transaction.atomic
     def remove(self, membership):
-        """Takes a user out of a team and closes their project assignments there.
+        """Takes a user out of a team. Returns how many project assignments were closed.
 
-        Only the assignments to projects of THIS team are closed (they stay in the
-        history). Assignments in other teams are untouched. Returns how many were
-        closed. Everything happens in one transaction.
+        Closing the person's assignments to the projects of this team is NOT done here:
+        a pre_delete signal in the projects app does it for ANY deletion of a membership
+        (panel, Django admin, shell). It leaves the count on the instance.
         """
-        # Imported here: projects depends on teams, so a top-level import would be circular.
-        from apps.projects.models import ProjectAssignment
-
-        closed = ProjectAssignment.objects.filter(
-            project__team=membership.team, user=membership.user
-        ).close()
         membership.delete()
-        return closed
+        return getattr(membership, "closed_assignments", 0)
 
     @transaction.atomic
     def move(self, membership, *, to_team, role):
         """Moves a user to another team in one transaction.
 
-        Removes them from the current team (closing their assignments there) and
-        adds them to `to_team` with `role`. Returns (new_membership, closed) or
-        None if the destination is invalid: the same team, an inactive team, or a
-        team the user already belongs to. Nothing changes in that case.
+        Removes them from the current team (their assignments there are closed by the
+        signal) and adds them to `to_team` with `role`. Returns (new_membership, closed)
+        or None if the destination is invalid: the same team, an inactive team, or a team
+        the user already belongs to. Nothing changes in that case.
         """
         user = membership.user
         if (
