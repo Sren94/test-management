@@ -38,6 +38,7 @@ LOCAL_APPS=[
     'apps.teams',
     'apps.panel',
     'apps.projects',
+    'apps.imports',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
