@@ -1,10 +1,7 @@
 from django.db import models
-
-# Create your models here.
-from django.db import models
 from django.db.models.functions import Lower
 
-from .managers import MatrixManager
+from .managers import MatrixCaseManager, MatrixManager, MatrixStepManager
 
 
 class Matrix(models.Model):
@@ -35,3 +32,172 @@ class Matrix(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class MatrixCase(models.Model):
+    """A test case of a matrix. The first ten fields come from the Excel."""
+
+    class Phase(models.TextChoices):
+        IOT = "IOT", "IOT"
+        E2E = "E2E", "E2E"
+        UAT = "UAT", "UAT"
+
+    class Channel(models.TextChoices):
+        CAC_R9 = "CAC R9", "CAC R9"
+        CAC_R1 = "CAC R1", "CAC R1"
+        CAC_R5 = "CAC R5", "CAC R5"
+        CAT_R9 = "CAT R9", "CAT R9"
+        CAT_R1 = "CAT R1", "CAT R1"
+        DAT_R9 = "DAT R9", "DAT R9"
+        DAT_R1 = "DAT R1", "DAT R1"
+        CBS_R9 = "CBS R9", "CBS R9"
+        CBS_R1 = "CBS R1", "CBS R1"
+
+    class Status(models.TextChoices):
+        PASSED = "PASSED", "Pasado"
+        FAILED = "FAILED", "Fallado"
+        BLOCKED = "BLOCKED", "Bloqueado"
+        IN_PROGRESS = "IN_PROGRESS", "En Progreso"
+        NA = "NA", "NA"
+        NOT_EXECUTED = "NOT_EXECUTED", "No Ejecutado"
+
+    matrix = models.ForeignKey(
+        Matrix, on_delete=models.PROTECT, related_name="cases", verbose_name="matriz"
+    )
+    position = models.PositiveIntegerField("posición")
+
+    # from the Excel (matrix sheet)
+    number = models.CharField("NO.", max_length=100, blank=True)
+    block = models.TextField("Vertical", blank=True)
+    scenario = models.TextField("Escenario", blank=True)
+    complexity = models.TextField("Complejidad", blank=True)
+    name = models.TextField("Nombre del caso de prueba", blank=True)
+    case_type = models.TextField("Tipo de caso de prueba", blank=True)
+    expected_result = models.TextField("Resultado esperado", blank=True)
+    preconditions = models.TextField("Precondiciones", blank=True)
+    comment = models.TextField("Comentario", blank=True)
+    region = models.TextField("Región", blank=True)
+
+    # filled in by the team
+    phase = models.CharField("Fase", max_length=3, choices=Phase.choices, blank=True)
+    channel_region = models.CharField(
+        "Canal/Región", max_length=10, choices=Channel.choices, blank=True
+    )
+    jira_id = models.CharField("ID Jira", max_length=100, blank=True)
+    status = models.CharField(
+        "Estatus", max_length=20, choices=Status.choices, default=Status.NOT_EXECUTED
+    )
+    execution_date = models.DateField("Fecha de ejecución", null=True, blank=True)
+    supplies = models.TextField("Insumos", blank=True)
+
+    objects = MatrixCaseManager()
+
+    class Meta:
+        ordering = ["position"]
+        verbose_name = "caso de prueba"
+        verbose_name_plural = "casos de prueba"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["matrix", "position"], name="unique_case_position_per_matrix"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.number} {self.name}".strip()
+
+    @property
+    def sheet_details(self) -> list:
+        """(label, value) of the steps-sheet columns that have data. They are the same in
+        every step of the case, so the first step is enough. Uses the prefetched steps."""
+        steps = list(self.steps.all())
+        return steps[0].detail_items() if steps else []
+
+
+class MatrixStep(models.Model):
+    """A step of a test case: one row (or group of rows) of the steps sheet.
+
+    The case-level columns of the sheet are repeated in every step.
+    """
+
+    case = models.ForeignKey(
+        MatrixCase, on_delete=models.CASCADE, related_name="steps", verbose_name="caso"
+    )
+    position = models.PositiveIntegerField("posición")
+
+    case_number = models.CharField("Id", max_length=100, blank=True)
+    isd = models.TextField("ISD", blank=True)
+    interface = models.TextField("Interfaz", blank=True)
+    fd = models.TextField("FD", blank=True)
+    bpd = models.TextField("BPD", blank=True)
+    crd_addendum = models.TextField("CRD / Addendum", blank=True)
+    module = models.TextField("Módulo", blank=True)
+    group = models.TextField("Grupo", blank=True)
+    bp = models.TextField("BP", blank=True)
+    bp_management = models.TextField("Gerencia BP", blank=True)
+    legacy = models.TextField("Legado", blank=True)
+    legacy_manager = models.TextField("Gerente legado", blank=True)
+    topic = models.TextField("Topic", blank=True)
+    project_folio = models.TextField("Folio proyecto", blank=True)
+    sisap_folio = models.TextField("Folio SISAP", blank=True)
+    version = models.TextField("Versión", blank=True)
+    phase = models.TextField("Fase", blank=True)
+    cycle = models.TextField("Ciclo", blank=True)
+    execution_type = models.TextField("Tipo de ejecución", blank=True)
+    planned_execution_date = models.TextField("Fecha de planeación de ejecución", blank=True)
+    test_case_origin = models.TextField("Origen de Test Cases", blank=True)
+    designed_by = models.TextField("Diseñado por", blank=True)
+    priority = models.TextField("Prioridad", blank=True)
+    complexity = models.TextField("Complejidad", blank=True)
+    telcel_area = models.TextField("Area Telcel", blank=True)
+    period = models.TextField("Periodo", blank=True)
+    name = models.TextField("Nombre", blank=True)
+    summary = models.TextField("Summary", blank=True)
+    preconditions = models.TextField("Precondiciones", blank=True)
+    input_data = models.TextField("Datos de entrada", blank=True)
+
+    # what belongs to the step itself
+    step_id = models.CharField("ID-Paso", max_length=100, blank=True)
+    action = models.TextField("Pasos", blank=True)
+    expected_result = models.TextField("Resultado esperado", blank=True)
+    comments = models.TextField("Comentarios", blank=True)
+
+    label = models.TextField("Label", blank=True)
+    trouble_ticket = models.TextField("Trouble Ticket", blank=True)
+    development_folio = models.TextField("Folio de Desarrollo", blank=True)
+    incident_folio = models.TextField("Folio Incidencia", blank=True)
+    offer_type_verticals = models.TextField("Tipo de oferta verticales", blank=True)
+    requirement_type_verticals = models.TextField("Tipo requerimiento verticales", blank=True)
+    verticals = models.TextField("Vertical(es)", blank=True)
+
+    objects = MatrixStepManager()
+
+    DETAIL_FIELDS = (
+        "isd", "interface", "fd", "bpd", "crd_addendum", "module", "group", "bp",
+        "bp_management", "legacy", "legacy_manager", "topic", "project_folio", "sisap_folio",
+        "version", "phase", "cycle", "execution_type", "planned_execution_date",
+        "test_case_origin", "designed_by", "priority", "complexity", "telcel_area", "period",
+        "name", "summary", "preconditions", "input_data", "label", "trouble_ticket",
+        "development_folio", "incident_folio", "offer_type_verticals",
+        "requirement_type_verticals", "verticals",
+    )
+
+    class Meta:
+        ordering = ["position"]
+        verbose_name = "paso de caso de prueba"
+        verbose_name_plural = "pasos de casos de prueba"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["case", "position"], name="unique_step_position_per_case"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.case_number} · {self.step_id}".strip(" ·")
+
+    def detail_items(self) -> list:
+        """(label, value) of the case-level columns that have data."""
+        return [
+            (self._meta.get_field(name).verbose_name, getattr(self, name))
+            for name in self.DETAIL_FIELDS
+            if getattr(self, name)
+        ]

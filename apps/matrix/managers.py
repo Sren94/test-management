@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 
 
 class MatrixQuerySet(models.QuerySet):
@@ -51,3 +51,81 @@ class MatrixManager(models.Manager.from_queryset(MatrixQuerySet)):
             matrix.is_active = True
             matrix.save(update_fields=["is_active", "updated_at"])
         return matrix
+
+
+# --- cases and steps ----------------------------------------------------------
+# Keys of the matrix block of the import JSON that are named differently in the model.
+CASE_KEYS = {"id": "number", "case_name": "name"}
+
+
+def block_values(block) -> dict:
+    """{"row": 4, "fields": [{"key", "label", "value"}, ...]} -> {key: value}."""
+    return {item["key"]: item["value"] for item in block["fields"]} if block else {}
+
+
+class MatrixCaseQuerySet(models.QuerySet):
+    def of_matrix(self, matrix):
+        return self.filter(matrix=matrix)
+
+    def with_steps(self):
+        return self.prefetch_related("steps")
+
+
+class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
+    @transaction.atomic
+    def replace_for(self, matrix, data) -> tuple:
+        """Saves an import (the JSON of ImportResult.to_dict()) as the content of the matrix.
+
+        Everything the matrix had is deleted first (cases and their steps), so importing
+        again replaces it. All or nothing. Returns (cases created, steps created).
+        """
+        from .models import MatrixStep
+
+        self.filter(matrix=matrix).delete()
+
+        items = data["cases"]
+        cases = []
+        for position, item in enumerate(items, start=1):
+            if item["matrix"]:
+                values = {
+                    CASE_KEYS.get(key, key): value
+                    for key, value in block_values(item["matrix"]).items()
+                }
+            else:  # the case only exists in the steps sheet
+                values = {"number": item["id"], "name": item["name"]}
+            cases.append(self.model(matrix=matrix, position=position, **values))
+        created = self.bulk_create(cases, batch_size=500)
+
+        step_fields = {field.name for field in MatrixStep._meta.concrete_fields}
+        steps = []
+        for case, item in zip(created, items):
+            block = item["steps"]
+            if not block:
+                continue
+            detail = block_values(block)
+            case_number = detail.pop("id", "")
+            detail = {key: value for key, value in detail.items() if key in step_fields}
+            for position, step in enumerate(block["steps"], start=1):
+                steps.append(
+                    MatrixStep(
+                        case=case,
+                        position=position,
+                        case_number=case_number,
+                        step_id=step["step_id"],
+                        action=step["action"],
+                        expected_result=step["expected_result"],
+                        comments=step["comments"],
+                        **detail,
+                    )
+                )
+        MatrixStep.objects.bulk_create(steps, batch_size=500)
+        return len(created), len(steps)
+
+
+class MatrixStepQuerySet(models.QuerySet):
+    def of_matrix(self, matrix):
+        return self.filter(case__matrix=matrix)
+
+
+class MatrixStepManager(models.Manager.from_queryset(MatrixStepQuerySet)):
+    pass
