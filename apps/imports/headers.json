@@ -7,7 +7,7 @@
       "block": {"label": "Bloque", "required": true, "variants": ["vertical", "dominio", "vertical/dominio"]},
       "scenario": {"label": "Escenario", "required": true, "variants": []},
       "complexity": {"label": "Complejidad", "required": true, "variants": []},
-      "case_name": {"label": "Nombre del caso de Prueba", "required": true, "variants": ["nombre del caso", "nombre caso de prueba"]},
+      "case_name": {"label": "Nombre del caso de Prueba", "required": true, "variants": ["nombre", "nombre del caso", "nombre caso de prueba", "caso de prueba"]},
       "case_type": {"label": "Tipo de Caso de Prueba", "required": true, "variants": ["tipo de caso", "tipo caso de prueba"]},
       "expected_result": {"label": "Resultado Esperado", "required": true, "variants": ["resultados esperados"]},
       "preconditions": {"label": "Precondiciones", "required": true, "variants": ["precondicion"]},

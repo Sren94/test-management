@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<section class="mx">
+  <a class="mx-back" href="{% url 'imports:upload' project_id=project.pk %}">← Cambiar archivo</a>
+  <h1>Elegir hojas</h1>
+  <p class="mx-muted">Archivo: <strong>{{ filename }}</strong>. Solo se muestran las hojas visibles.</p>
+
+  <form method="post" class="mx-card">
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<p class="mx-error">{{ error }}</p>{% endfor %}
+
+    <div class="mx-field">
+      <label for="{{ form.matrix_sheet.id_for_label }}">{{ form.matrix_sheet.label }}</label>
+      {{ form.matrix_sheet }}
+      {% for error in form.matrix_sheet.errors %}<p class="mx-error">{{ error }}</p>{% endfor %}
+      {% if info.matrix %}<p class="mx-muted">Sugerida: {{ info.matrix }}</p>{% endif %}
+    </div>
+
+    <div class="mx-field">
+      <label for="{{ form.steps_sheet.id_for_label }}">{{ form.steps_sheet.label }}</label>
+      {{ form.steps_sheet }}
+      {% for error in form.steps_sheet.errors %}<p class="mx-error">{{ error }}</p>{% endfor %}
+      {% if info.steps %}<p class="mx-muted">Sugerida: {{ info.steps }}</p>{% endif %}
+    </div>
+
+    <button type="submit" class="mx-button">Extraer casos y pasos</button>
+  </form>
+</section>
+{% endblock %}

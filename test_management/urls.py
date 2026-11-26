@@ -9,4 +9,5 @@ urlpatterns = [
     path("panel/", include("apps.panel.urls")),
     path("projects/", include("apps.projects.urls")),
     path("", HomeView.as_view(), name="home"),
+    path("proyectos/<int:project_id>/matrices/", include("apps.imports.urls")),
 ]

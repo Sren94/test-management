@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrices.css' %}">
+<section class="mx">
+  <a class="mx-back" href="{% url 'imports:upload' project_id=project.pk %}">← Analizar otro archivo</a>
+  <h1>Resultado de la extracción</h1>
+  <p class="mx-muted">
+    Proyecto: {{ project.name }} · Matriz: <strong>{{ data.matrix_sheet }}</strong> ·
+    Pasos: <strong>{{ data.steps_sheet }}</strong>. Los datos viven en tu sesión; el Excel ya se eliminó.
+  </p>
+
+  <div class="mx-summary">
+    <div><strong>{{ data.summary.total }}</strong><span>Casos</span></div>
+    <div><strong>{{ data.summary.steps }}</strong><span>Pasos</span></div>
+    <div><strong>{{ data.summary.ok }}</strong><span>Coinciden</span></div>
+    <div class="{% if data.summary.no_steps %}mx-alert{% endif %}"><strong>{{ data.summary.no_steps }}</strong><span>Sin pasos</span></div>
+    <div class="{% if data.summary.no_matrix %}mx-alert{% endif %}"><strong>{{ data.summary.no_matrix }}</strong><span>Sin matriz</span></div>
+  </div>
+
+  {% if data.discrepancies %}
+    <div class="mx-card mx-warn">
+      <h2>Diferencias entre matriz y pasos ({{ data.discrepancies|length }})</h2>
+      <p class="mx-muted">No bloquean nada; son para que las revises.</p>
+      <ul>{% for item in data.discrepancies %}<li>{{ item }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  {% if data.warnings %}
+    <div class="mx-card">
+      <h2>Avisos de lectura ({{ data.warnings|length }})</h2>
+      <ul>{% for item in data.warnings %}<li>{{ item }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <details class="mx-card">
+    <summary>Ver estructura JSON</summary>
+    <pre class="mx-json">{{ data_json }}</pre>
+  </details>
+
+  <h2>Casos</h2>
+  {% for case in data.cases %}
+    <details class="mx-case">
+      <summary>
+        <span class="mx-id">{{ case.id|default:"s/n" }}</span>
+        <span class="mx-name">{{ case.name|default:"(sin nombre)" }}</span>
+        <span class="mx-badge mx-badge-{{ case.status }}">{{ case.status_label }}</span>
+        <span class="mx-muted">{{ case.step_count }} paso{{ case.step_count|pluralize }}</span>
+      </summary>
+
+      {% if case.matrix %}
+        <h3>Matriz de pruebas <small>(fila {{ case.matrix.row }})</small></h3>
+        <dl class="mx-data">
+          {% for item in case.matrix.fields %}
+            <dt>{{ item.label }}</dt>
+            <dd>{{ item.value|linebreaksbr|default:"—" }}</dd>
+          {% endfor %}
+        </dl>
+      {% endif %}
+
+      {% if case.steps %}
+        <h3>Hoja de pasos <small>(fila {{ case.steps.row }})</small></h3>
+        <dl class="mx-data">
+          {% for item in case.steps.fields %}
+            <dt>{{ item.label }}</dt>
+            <dd>{{ item.value|linebreaksbr|default:"—" }}</dd>
+          {% endfor %}
+        </dl>
+
+        {% if case.steps.steps %}
+          <table class="mx-steps">
+            <thead>
+              <tr><th>ID-Paso</th><th>Pasos</th><th>Resultado esperado</th><th>Comentarios</th><th>Filas</th></tr>
+            </thead>
+            <tbody>
+              {% for step in case.steps.steps %}
+                <tr>
+                  <td>{{ step.step_id|default:"—" }}</td>
+                  <td>{{ step.action|linebreaksbr }}</td>
+                  <td>{{ step.expected_result|linebreaksbr }}</td>
+                  <td>{{ step.comments|linebreaksbr }}</td>
+                  <td class="mx-muted">{{ step.rows|join:", " }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="mx-muted">Este caso no tiene pasos.</p>
+        {% endif %}
+      {% else %}
+        <p class="mx-muted">Este caso no aparece en la hoja de pasos.</p>
+      {% endif %}
+    </details>
+  {% endfor %}
+</section>
+{% endblock %}

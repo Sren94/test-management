@@ -334,3 +334,275 @@ def extract_matrix(path, sheet_name: str) -> MatrixSheet:
         cases=cases,
         warnings=headers.warnings + warnings,
     )
+# --- the steps sheet ----------------------------------------------------------
+STEP_KEYS = ("step_id", "action", "expected_result", "comments")  # these belong to a step
+
+
+def join_text(current: str, new: str) -> str:
+    """Adds a text under the current one (line break). A repeated text is not added twice:
+    merged cells repeat the same text in every row of their range."""
+    if not new:
+        return current
+    if not current:
+        return new
+    if current == new or current.endswith("\n" + new):
+        return current
+    return f"{current}\n{new}"
+
+
+@dataclass
+class Step:
+    rows: list  # Excel rows that form this step
+    step_id: str
+    action: str
+    expected_result: str
+    comments: str
+
+    def to_dict(self) -> dict:
+        return {
+            "rows": list(self.rows),
+            "step_id": self.step_id,
+            "action": self.action,
+            "expected_result": self.expected_result,
+            "comments": self.comments,
+        }
+
+
+@dataclass
+class StepsCase:
+    row: int  # first Excel row of the case
+    id: str
+    fields: list  # case-level Field list (optional ones only when the column exists)
+    steps: list
+
+    @property
+    def data(self) -> dict:
+        return {item.key: item.value for item in self.fields}
+
+    @property
+    def name(self) -> str:
+        return self.data.get("name", "")
+
+
+def read_steps(sheet, headers: HeaderMap, section: Section):
+    """Reads the steps sheet. Returns (cases, warnings).
+
+    - A new case starts when the ID changes. The same ID, or an empty one, continues the case.
+    - The case data comes from its first row.
+    - Consecutive rows with the same ID-Paso (or without one) are ONE step: their texts are
+      joined with line breaks.
+    """
+    case_specs = [
+        spec for spec in section.fields
+        if spec.key not in STEP_KEYS and (spec.required or spec.key in headers.columns)
+    ]
+    cases, warnings, orphans = [], [], []
+    current = step = None
+
+    for row_number, values in iter_data_rows(sheet, headers.row + 1):
+        case_id = pick(values, headers.columns, "id")
+        if case_id and (current is None or case_id != current.id):
+            fields = [
+                Field(spec.key, spec.label, pick(values, headers.columns, spec.key))
+                for spec in case_specs
+            ]
+            current = StepsCase(row_number, case_id, fields, [])
+            cases.append(current)
+            step = None
+        elif current is None:  # data before the first ID
+            orphans.append(row_number)
+            continue
+
+        step_id = pick(values, headers.columns, "step_id")
+        action = pick(values, headers.columns, "action")
+        result = pick(values, headers.columns, "expected_result")
+        comments = pick(values, headers.columns, "comments")
+        if not (step_id or action or result or comments):
+            continue  # a row with only case-level data
+
+        if step is None or (step_id and step_id != step.step_id):
+            step = Step([row_number], step_id, action, result, comments)
+            current.steps.append(step)
+        else:
+            step.rows.append(row_number)
+            step.action = join_text(step.action, action)
+            step.expected_result = join_text(step.expected_result, result)
+            step.comments = join_text(step.comments, comments)
+
+    if orphans:
+        shown = ", ".join(str(row) for row in orphans[:5]) + ("…" if len(orphans) > 5 else "")
+        warnings.append(f"Pasos: las filas {shown} no tienen ID de caso y se omitieron.")
+    appearances = defaultdict(list)
+    for case in cases:
+        appearances[case.id].append(case.row)
+    for number, rows in appearances.items():
+        if len(rows) > 1:
+            where = ", ".join(str(row) for row in rows)
+            warnings.append(f"Pasos: el ID '{number}' aparece en varios bloques (filas {where}).")
+    return cases, warnings
+
+
+# --- sheet detection ----------------------------------------------------------
+@dataclass
+class SheetsInfo:
+    names: list  # visible sheets
+    matrix: str | None  # suggested matrix sheet
+    steps: str | None  # suggested steps sheet
+
+
+def detect_sheets(path) -> SheetsInfo:
+    """Visible sheets and which ones look like the matrix and the steps sheet."""
+    dictionary = load_dictionary()
+    workbook = open_workbook(path)
+    try:
+        sheets = visible_sheets(workbook)
+        found = {MATRIX: None, STEPS: None}
+        for sheet in sheets:
+            for kind in (MATRIX, STEPS):
+                if found[kind] is not None:
+                    continue
+                try:
+                    find_headers(sheet, dictionary[kind])
+                except ExcelImportError:
+                    continue
+                found[kind] = sheet.title
+                break
+        return SheetsInfo([sheet.title for sheet in sheets], found[MATRIX], found[STEPS])
+    finally:
+        workbook.close()
+
+
+# --- linking matrix <-> steps -------------------------------------------------
+OK, NO_STEPS, NO_MATRIX = "ok", "no_steps", "no_matrix"
+STATUS_LABELS = {OK: "Coincide", NO_STEPS: "Sin pasos", NO_MATRIX: "Sin matriz"}
+
+
+def fields_block(row: int, fields: list) -> dict:
+    return {"row": row, "fields": [item._asdict() for item in fields]}
+
+
+@dataclass
+class LinkedCase:
+    id: str
+    name: str
+    status: str
+    matrix: MatrixCase | None
+    steps: StepsCase | None
+
+    @property
+    def status_label(self) -> str:
+        return STATUS_LABELS[self.status]
+
+    @property
+    def step_count(self) -> int:
+        return len(self.steps.steps) if self.steps else 0
+
+    def to_dict(self) -> dict:
+        matrix = fields_block(self.matrix.row, self.matrix.fields) if self.matrix else None
+        steps = None
+        if self.steps:
+            steps = fields_block(self.steps.row, self.steps.fields)
+            steps["steps"] = [step.to_dict() for step in self.steps.steps]
+        return {
+            "id": self.id,
+            "name": self.name,
+            "status": self.status,
+            "status_label": self.status_label,
+            "step_count": self.step_count,
+            "matrix": matrix,
+            "steps": steps,
+        }
+
+
+@dataclass
+class ImportResult:
+    matrix_sheet: str
+    steps_sheet: str
+    cases: list
+    discrepancies: list
+    warnings: list
+
+    @property
+    def summary(self) -> dict:
+        return {
+            "total": len(self.cases),
+            "ok": sum(1 for case in self.cases if case.status == OK),
+            "no_steps": sum(1 for case in self.cases if case.status == NO_STEPS),
+            "no_matrix": sum(1 for case in self.cases if case.status == NO_MATRIX),
+            "steps": sum(case.step_count for case in self.cases),
+        }
+
+    def to_dict(self) -> dict:
+        """The JSON structure of the whole import (lists, dicts and text only)."""
+        return {
+            "matrix_sheet": self.matrix_sheet,
+            "steps_sheet": self.steps_sheet,
+            "summary": self.summary,
+            "discrepancies": list(self.discrepancies),
+            "warnings": list(self.warnings),
+            "cases": [case.to_dict() for case in self.cases],
+        }
+
+
+def link_cases(matrix_cases: list, steps_cases: list):
+    """Links by NO. (matrix) = ID (steps). Returns (linked cases, discrepancies).
+
+    Repeated IDs are paired in order. Matrix order first, then the cases that only exist in
+    the steps sheet.
+    """
+    pending = defaultdict(list)
+    for case in steps_cases:
+        pending[case.id].append(case)
+
+    linked, discrepancies, used = [], [], set()
+    for case in matrix_cases:
+        data = case.data
+        queue = pending.get(data["id"]) if data["id"] else None
+        match = queue.pop(0) if queue else None
+        if match:
+            used.add(match.row)
+        status = OK if match and match.steps else NO_STEPS
+        if status == NO_STEPS:
+            who = f"NO. {data['id']}" if data["id"] else f"fila {case.row}"
+            reason = (
+                "no tiene pasos en la hoja de pasos"
+                if data["id"] else "no tiene NO. y no se puede enlazar"
+            )
+            discrepancies.append(f"Matriz ({who}) «{short(data['case_name'])}»: {reason}.")
+        linked.append(LinkedCase(data["id"], data["case_name"], status, case, match))
+
+    for case in steps_cases:
+        if case.row in used:
+            continue
+        discrepancies.append(
+            f"Pasos (ID {case.id}) «{short(case.name)}»: tiene pasos pero no está en la matriz."
+        )
+        linked.append(LinkedCase(case.id, case.name, NO_MATRIX, None, case))
+    return linked, discrepancies
+
+
+def extract_import(path, matrix_name: str, steps_name: str) -> ImportResult:
+    """Reads both sheets of the Excel and links them. Nothing is saved."""
+    if matrix_name == steps_name:
+        raise ExcelImportError("Elige dos hojas distintas: una para la matriz y otra para los pasos.")
+    dictionary = load_dictionary()
+    workbook = open_workbook(path)
+    try:
+        matrix_sheet = get_sheet(workbook, matrix_name)
+        matrix_headers = find_headers(matrix_sheet, dictionary[MATRIX])
+        matrix_cases, matrix_warnings = read_matrix(matrix_sheet, matrix_headers, dictionary[MATRIX])
+
+        steps_sheet = get_sheet(workbook, steps_name)
+        steps_headers = find_headers(steps_sheet, dictionary[STEPS])
+        steps_cases, steps_warnings = read_steps(steps_sheet, steps_headers, dictionary[STEPS])
+    finally:
+        workbook.close()
+
+    if not matrix_cases:
+        raise ExcelImportError(f"La hoja '{matrix_name}' no tiene casos de prueba debajo de los encabezados.")
+    if not steps_cases:
+        raise ExcelImportError(f"La hoja '{steps_name}' no tiene casos con pasos debajo de los encabezados.")
+
+    linked, discrepancies = link_cases(matrix_cases, steps_cases)
+    warnings = matrix_headers.warnings + matrix_warnings + steps_headers.warnings + steps_warnings
+    return ImportResult(matrix_name, steps_name, linked, discrepancies, warnings)

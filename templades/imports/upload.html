@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrices.css' %}">
+<section class="mx">
+  <a class="mx-back" href="{% url 'projects:detail' project.pk %}">← Volver al proyecto</a>
+  <h1>Matrices prueba</h1>
+  <p class="mx-muted">Proyecto: {{ project.name }}. El Excel no se guarda: solo se usa para el análisis.</p>
+
+  {% for message in messages %}<p class="mx-error">{{ message }}</p>{% endfor %}
+
+  <form method="post" enctype="multipart/form-data" class="mx-card">
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<p class="mx-error">{{ error }}</p>{% endfor %}
+    <label for="{{ form.file.id_for_label }}">{{ form.file.label }}</label>
+    <input type="file" name="file" id="{{ form.file.id_for_label }}" accept=".xlsx" required>
+    {% for error in form.file.errors %}<p class="mx-error">{{ error }}</p>{% endfor %}
+    <p class="mx-muted">Máximo 10 MB.</p>
+    <button type="submit" class="mx-button">Subir y analizar</button>
+  </form>
+</section>
+{% endblock %}
