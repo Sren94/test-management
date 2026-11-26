@@ -5,10 +5,11 @@ from .samples import make_workbook
 
 @pytest.fixture
 def make_book(tmp_path):
-    """make_book({"Sheet": [[...], ...]}, hidden=("Sheet",)) -> path of a real .xlsx file."""
+    """make_book({"Sheet": [[...], ...]}, hidden=(...), merges={"Sheet": ["B4:B6"]})
+    -> path of a real .xlsx file."""
 
-    def _make(sheets, hidden=(), name="book.xlsx"):
-        return make_workbook(tmp_path / name, sheets, hidden)
+    def _make(sheets, hidden=(), merges=None, name="book.xlsx"):
+        return make_workbook(tmp_path / name, sheets, hidden, merges)
 
     return _make
 
