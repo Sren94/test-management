@@ -55,7 +55,7 @@
               <td>{{ matrix.updated_at|date:"d/m/Y H:i" }}</td>
               <td>
                 <div class="table__actions">
-                  <button type="button" class="btn btn--sm btn--secondary" disabled title="Próximamente">Ver</button>
+                  <a class="btn btn--sm btn--secondary" href="{% url 'matrix:detail' project_id=project.pk pk=matrix.pk %}">Ver</a>
 
                   {% if can_manage %}
                     {% if matrix.is_active %}

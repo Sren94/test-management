@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ matrix.name }} · {{ project.name }} · Test Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrix_list.css' %}">
+<link rel="stylesheet" href="{% static 'css/matrix_detail.css' %}">
+
+<main class="page">
+  {% include "projects/_tabs.html" %}
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ matrix.name }}</h1>
+      <p class="muted">
+        {{ project.name }}
+        {% if not matrix.is_active %}· <span class="status status--inactive">Archivada</span>{% endif %}
+      </p>
+    </div>
+    <div class="table__actions">
+      {% if can_import and imported %}
+        <button type="button" class="btn" id="mw-open">Reimportar</button>
+      {% endif %}
+      <a class="btn btn--secondary" href="{% url 'matrix:list' project_id=project.pk %}">← Volver</a>
+    </div>
+  </div>
+
+  {% for message in messages %}<p class="ml-message">{{ message }}</p>{% endfor %}
+
+  {% include "matrix/_tabs.html" %}
+
+  {% if can_import %}
+    <section class="card mw" id="import-panel" {% if imported %}hidden{% endif %}
+             data-upload-url="{% url 'matrix:import_upload' project_id=project.pk pk=matrix.pk %}"
+             data-preview-url="{% url 'matrix:import_preview' project_id=project.pk pk=matrix.pk %}"
+             data-save-url="{% url 'matrix:import_save' project_id=project.pk pk=matrix.pk %}"
+             data-cancel-url="{% url 'matrix:import_cancel' project_id=project.pk pk=matrix.pk %}"
+             data-replace="{% if imported %}1{% else %}0{% endif %}">
+      {% csrf_token %}
+
+      <header class="mw-top">
+        <h2 class="section-title">{% if imported %}Reimportar desde Excel{% else %}Importar desde Excel{% endif %}</h2>
+        {% if imported %}
+          <p class="ml-note">Al guardar se reemplazarán todos los casos y pasos actuales de esta matriz.</p>
+        {% else %}
+          <p class="muted">Esta matriz todavía no tiene casos. El Excel no se guarda: solo se usa para leer los datos.</p>
+        {% endif %}
+      </header>
+
+      <ol class="mw-flow">
+        <li class="mw-step is-active" data-stage="1">
+          <span class="mw-dot">1</span>
+          <div class="mw-body">
+            <h3>Archivo</h3>
+            <p class="muted">Selecciona tu Excel (.xlsx, máximo 10 MB).</p>
+            <div class="mw-actions">
+              <input type="file" id="mw-file" class="mw-input" accept=".xlsx">
+              <button type="button" class="mw-upload" id="mw-pick">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/>
+                </svg>
+                <span id="mw-pick-label">Subir archivo Excel</span>
+              </button>
+              <span class="mw-file" id="mw-file-name" hidden></span>
+            </div>
+          </div>
+        </li>
+
+        <li class="mw-step is-locked" data-stage="2">
+          <span class="mw-dot">2</span>
+          <div class="mw-body">
+            <h3>Hojas</h3>
+            <p class="muted mw-wait">Aparecerán cuando subas el archivo.</p>
+            <div class="mw-sheets" id="mw-sheets" hidden>
+              <div class="mw-pick">
+                <label for="mw-matrix-sheet">Hoja de la matriz de pruebas</label>
+                <select id="mw-matrix-sheet"></select>
+                <span class="mw-auto" id="mw-matrix-hint" hidden>Detectada automáticamente</span>
+              </div>
+              <div class="mw-pick">
+                <label for="mw-steps-sheet">Hoja de pasos</label>
+                <select id="mw-steps-sheet"></select>
+                <span class="mw-auto" id="mw-steps-hint" hidden>Detectada automáticamente</span>
+              </div>
+            </div>
+          </div>
+        </li>
+
+        <li class="mw-step is-locked" data-stage="3">
+          <span class="mw-dot">3</span>
+          <div class="mw-body">
+            <h3>Vista previa</h3>
+            <p class="muted mw-wait">Se mostrará al elegir las dos hojas.</p>
+            <div id="mw-result" hidden>
+              <div class="mw-summary" id="mw-summary"></div>
+              <div id="mw-notes"></div>
+              <div id="mw-viewer"></div>
+            </div>
+          </div>
+        </li>
+      </ol>
+
+      <p class="mw-status" role="status"><span class="mw-spinner" id="mw-spinner" hidden></span><span id="mw-status"></span></p>
+      <p class="ml-error" id="mw-error" hidden></p>
+
+      <div class="mw-bar">
+        <button type="button" class="btn" id="mw-save" disabled>Guardar importación</button>
+        <button type="button" class="btn btn--secondary" id="mw-cancel">Cancelar</button>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if imported %}
+    <section class="card mv-card">
+      <div class="mv-title">
+        <h2 class="section-title">Casos de prueba</h2>
+        <p class="muted">
+          {{ cases_count }} caso{{ cases_count|pluralize }} · {{ steps_count }} paso{{ steps_count|pluralize }}
+        </p>
+      </div>
+      <div id="mv-root"></div>
+      <noscript><p class="muted">Activa JavaScript para ver los casos y sus pasos.</p></noscript>
+    </section>
+    {{ viewer_data|json_script:"matrix-data" }}
+  {% elif not can_import %}
+    <section class="card">
+      <p class="muted">
+        Esta matriz todavía no se ha importado.
+        {% if not matrix.is_active or not project.is_active %}Está en solo lectura.{% else %}Una persona asignada al proyecto o un líder del equipo puede importarla.{% endif %}
+      </p>
+    </section>
+  {% endif %}
+</main>
+
+<script src="{% static 'js/matrix_viewer.js' %}" defer></script>
+{% if can_import %}<script src="{% static 'js/matrix_importer.js' %}" defer></script>{% endif %}
+{% endblock %}

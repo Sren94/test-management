@@ -7,7 +7,12 @@ app_name = "matrix"
 urlpatterns = [
     path("", views.MatrixListView.as_view(), name="list"),
     path("new/", views.MatrixCreateView.as_view(), name="create"),
+    path("<int:pk>/", views.MatrixDetailView.as_view(), name="detail"),
     path("<int:pk>/edit/", views.MatrixUpdateView.as_view(), name="update"),
     path("<int:pk>/archive/", views.MatrixArchiveView.as_view(), name="archive"),
     path("<int:pk>/reactivate/", views.MatrixReactivateView.as_view(), name="reactivate"),
+    path("<int:pk>/import/upload/", views.ImportUploadView.as_view(), name="import_upload"),
+    path("<int:pk>/import/preview/", views.ImportPreviewView.as_view(), name="import_preview"),
+    path("<int:pk>/import/save/", views.ImportSaveView.as_view(), name="import_save"),
+    path("<int:pk>/import/cancel/", views.ImportCancelView.as_view(), name="import_cancel"),
 ]

@@ -25,3 +25,44 @@
 .ml-card { background: var(--color-surface, #fff); border: 1px solid var(--color-border, #e5e7eb); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
 .ml-field { margin-bottom: 1rem; }
 .ml-field input { display: block; width: 100%; max-width: 480px; margin-top: .25rem; }
+
+[hidden] { display: none !important; }
+
+.ml-message {
+  background: #dcfce7;
+  color: #166534;
+  padding: .5rem .75rem;
+  border-radius: 6px;
+  margin: 0 0 1rem;
+}
+
+.ml-note {
+  background: #fffbeb;
+  color: #92400e;
+  padding: .5rem .75rem;
+  border-radius: 6px;
+}
+
+.ml-error {
+  color: var(--color-danger, #b91c1c);
+  margin: .25rem 0;
+}
+
+.ml-filter {
+  display: flex;
+  gap: 1rem;
+  margin: 0 0 1rem;
+  border-bottom: 1px solid var(--color-border, #e5e7eb);
+}
+
+.ml-filter a {
+  padding: .4rem 0;
+  text-decoration: none;
+  color: var(--color-muted, #6b7280);
+}
+
+.ml-filter a.is-current {
+  color: var(--color-primary, #0057b8);
+  border-bottom: 2px solid var(--color-primary, #0057b8);
+  font-weight: 600;
+}

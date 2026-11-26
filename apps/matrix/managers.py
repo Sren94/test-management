@@ -120,6 +120,39 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
                 )
         MatrixStep.objects.bulk_create(steps, batch_size=500)
         return len(created), len(steps)
+    
+    def viewer_data(self, matrix) -> list:
+        """The matrix as plain data for the viewer (static/js/matrix_viewer.js): only the
+        fields that are shown. The steps-sheet fields come from the first step of the case."""
+        sheet_keys = ("name", "summary", "preconditions", "input_data", "sisap_folio", "phase")
+        data = []
+        for case in self.of_matrix(matrix).with_steps():
+            steps = list(case.steps.all())
+            first = steps[0] if steps else None
+            data.append(
+                {
+                    "number": case.number,
+                    "block": case.block,
+                    "scenario": case.scenario,
+                    "complexity": case.complexity,
+                    "name": case.name,
+                    "case_type": case.case_type,
+                    "expected_result": case.expected_result,
+                    "preconditions": case.preconditions,
+                    "comment": case.comment,
+                    "sheet": {key: getattr(first, key) if first else "" for key in sheet_keys},
+                    "steps": [
+                        {
+                            "step_id": step.step_id,
+                            "action": step.action,
+                            "expected_result": step.expected_result,
+                            "comments": step.comments,
+                        }
+                        for step in steps
+                    ],
+                }
+            )
+        return data
 
 
 class MatrixStepQuerySet(models.QuerySet):

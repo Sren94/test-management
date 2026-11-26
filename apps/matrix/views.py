@@ -1,15 +1,20 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
+from apps.imports import temp
+from apps.imports.excel import ExcelImportError, detect_sheets, extract_import
+from apps.imports.forms import SheetsForm, UploadForm
 from apps.projects.models import Project
 
 from .forms import MatrixForm
-from .models import Matrix
+from .models import Matrix, MatrixCase
+SESSION_PREFIX = "matrix_import"  # one pending Excel per user and matrix
 
 
 class MatrixAccessMixin(LoginRequiredMixin):
@@ -46,6 +51,11 @@ class MatrixAccessMixin(LoginRequiredMixin):
     def list_url(self):
         return reverse("matrix:list", kwargs={"project_id": self.project.pk})
 
+    def detail_url(self):
+        return reverse(
+            "matrix:detail", kwargs={"project_id": self.project.pk, "pk": self.kwargs["pk"]}
+        )
+
     def get_matrix(self, *, active=None):
         queryset = Matrix.objects.of_project(self.project)
         if active is not None:
@@ -53,6 +63,7 @@ class MatrixAccessMixin(LoginRequiredMixin):
         return get_object_or_404(queryset, pk=self.kwargs["pk"])
 
 
+# --- matrices: list, create, update, archive ----------------------------------
 class MatrixListView(MatrixAccessMixin, TemplateView):
     template_name = "matrix/list.html"
     require_manage = False
@@ -126,3 +137,133 @@ class MatrixReactivateView(MatrixAccessMixin, View):
         matrix = Matrix.objects.reactivate(self.get_matrix(active=False))
         messages.success(request, f"Matriz «{matrix.name}» reactivada.")
         return redirect(self.list_url())
+
+
+# --- matrix detail ("Ver") ----------------------------------------------------
+class MatrixDetailView(MatrixAccessMixin, TemplateView):
+    """Imported matrix: the viewer with cases and steps. Not imported: the import panel (who
+    can manage) or a notice (who can only see)."""
+
+    template_name = "matrix/detail.html"
+    require_manage = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        matrix = self.get_matrix()
+        viewer_data = MatrixCase.objects.viewer_data(matrix)
+        context.update(
+            matrix=matrix,
+            imported=bool(viewer_data),
+            can_import=self.can_manage and matrix.is_active,
+            viewer_data=viewer_data,
+            cases_count=len(viewer_data),
+            steps_count=sum(len(case["steps"]) for case in viewer_data),
+        )
+        return context
+
+
+# --- import (JSON endpoints used by static/js/matrix_import.js) ---------------
+def fail(message, status=400):
+    return JsonResponse({"error": message}, status=status)
+
+
+class ImportEndpoint(MatrixAccessMixin, View):
+    """Only who can manage the project. The matrix must be active."""
+
+    http_method_names = ["post"]
+
+    def session_key(self):
+        return f"{SESSION_PREFIX}:{self.kwargs['pk']}"
+
+    def pending(self):
+        data = self.request.session.get(self.session_key())
+        if not data:
+            return None
+        try:
+            return data if temp.path_of(data["token"]).exists() else None
+        except ValueError:
+            return None
+
+    def clear_pending(self):
+        data = self.request.session.pop(self.session_key(), None)
+        if data:
+            temp.discard(data.get("token"))
+
+    def run(self, request):
+        """Reads the chosen sheets of the pending Excel. Returns (result, error response)."""
+        pending = self.pending()
+        if not pending:
+            return None, fail("Sube primero el archivo Excel.", status=409)
+        path = temp.path_of(pending["token"])
+        try:
+            info = detect_sheets(path)
+            form = SheetsForm(request.POST, sheets=info.names)
+            if not form.is_valid():
+                errors = [error for items in form.errors.values() for error in items]
+                return None, fail(" ".join(errors))
+            result = extract_import(
+                path, form.cleaned_data["matrix_sheet"], form.cleaned_data["steps_sheet"]
+            )
+        except ExcelImportError as error:
+            return None, fail(str(error))
+        return result, None
+
+
+class ImportUploadView(ImportEndpoint):
+    def post(self, request, *args, **kwargs):
+        self.get_matrix(active=True)
+        form = UploadForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return fail(" ".join(error for items in form.errors.values() for error in items))
+        temp.purge_old()
+        self.clear_pending()
+        uploaded = form.cleaned_data["file"]
+        token = temp.save_upload(uploaded)
+        try:
+            info = detect_sheets(temp.path_of(token))
+        except ExcelImportError as error:
+            temp.discard(token)
+            return fail(str(error))
+        request.session[self.session_key()] = {"token": token, "filename": uploaded.name}
+        return JsonResponse(
+            {
+                "filename": uploaded.name,
+                "sheets": info.names,
+                "matrix": info.matrix,
+                "steps": info.steps,
+            }
+        )
+
+
+class ImportPreviewView(ImportEndpoint):
+    def post(self, request, *args, **kwargs):
+        self.get_matrix(active=True)
+        result, error = self.run(request)
+        if error:
+            return error
+        return JsonResponse({"data": result.to_dict()})
+
+
+class ImportSaveView(ImportEndpoint):
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        already_imported = MatrixCase.objects.of_matrix(matrix).exists()
+        if already_imported and request.POST.get("replace") != "1":
+            return fail(
+                "La matriz ya fue importada. Usa «Reimportar» para reemplazar su contenido.",
+                status=409,
+            )
+        result, error = self.run(request)
+        if error:
+            return error
+        cases, steps = MatrixCase.objects.replace_for(matrix, result.to_dict())
+        self.clear_pending()  # the Excel is deleted: only the data stays
+        messages.success(request, f"Importación guardada: {cases} casos y {steps} pasos.")
+        return JsonResponse({"redirect": self.detail_url()})
+
+
+class ImportCancelView(ImportEndpoint):
+    def post(self, request, *args, **kwargs):
+        self.get_matrix(active=True)
+        self.clear_pending()
+        return JsonResponse({"ok": True})
