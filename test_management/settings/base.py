@@ -39,6 +39,7 @@ LOCAL_APPS=[
     'apps.panel',
     'apps.projects',
     'apps.imports',
+    "apps.matrix",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS

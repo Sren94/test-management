@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Matrices · {{ project.name }} · Test Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrix_list.css' %}">
+
+<main class="page">
+  {% include "projects/_tabs.html" %}
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Matrices</h1>
+      <p class="muted">{{ project.name }}</p>
+    </div>
+    <div class="table__actions">
+      {% if can_manage %}
+        <a class="btn" href="{% url 'matrix:create' project_id=project.pk %}">Crear matriz</a>
+      {% endif %}
+      <a class="btn btn--secondary" href="{% url 'projects:detail' project.pk %}">← Volver</a>
+    </div>
+  </div>
+
+  {% for message in messages %}<p class="ml-message">{{ message }}</p>{% endfor %}
+
+  <section class="card">
+    {% if not project.is_active %}
+      <p class="access-note">El proyecto está archivado: las matrices están en solo lectura.</p>
+    {% elif not can_manage %}
+      <p class="access-note">Solo puedes consultar las matrices de este proyecto.</p>
+    {% endif %}
+
+    <nav class="ml-filter">
+      <a href="{% url 'matrix:list' project_id=project.pk %}"
+         class="{% if not showing_archived %}is-current{% endif %}">Activas ({{ active_count }})</a>
+      <a href="{% url 'matrix:list' project_id=project.pk %}?status=archived"
+         class="{% if showing_archived %}is-current{% endif %}">Archivadas ({{ archived_count }})</a>
+    </nav>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Creada</th>
+            <th>Actualizada</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for matrix in matrices %}
+            <tr>
+              <td>{{ matrix.name }}</td>
+              <td>{{ matrix.created_at|date:"d/m/Y H:i" }}</td>
+              <td>{{ matrix.updated_at|date:"d/m/Y H:i" }}</td>
+              <td>
+                <div class="table__actions">
+                  <button type="button" class="btn btn--sm btn--secondary" disabled title="Próximamente">Ver</button>
+
+                  {% if can_manage %}
+                    {% if matrix.is_active %}
+                      <a class="btn btn--sm" href="{% url 'matrix:update' project_id=project.pk pk=matrix.pk %}">Modificar</a>
+                      <form method="post" action="{% url 'matrix:archive' project_id=project.pk pk=matrix.pk %}"
+                            onsubmit="return confirm('¿Archivar la matriz {{ matrix.name|escapejs }}?');">
+                        {% csrf_token %}
+                        <button class="btn btn--sm btn--danger" type="submit">Archivar</button>
+                      </form>
+                    {% else %}
+                      <form method="post" action="{% url 'matrix:reactivate' project_id=project.pk pk=matrix.pk %}">
+                        {% csrf_token %}
+                        <button class="btn btn--sm" type="submit">Reactivar</button>
+                      </form>
+                    {% endif %}
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="4" class="muted">
+                {% if showing_archived %}No hay matrices archivadas.{% else %}Este proyecto todavía no tiene matrices.{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}

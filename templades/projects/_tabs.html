@@ -3,5 +3,7 @@
      href="{% url 'projects:detail' project.pk %}"
      {% if active_tab == 'info' %}aria-current="page"{% endif %}>Información</a>
   {# Future sections go here, one link per feature: href="{% url 'projects:...' project.pk %}" #}
-  <a class="tabs__item {% if active_tab == 'info' %}is-active{% endif %}" href="{% url 'imports:upload' project_id=project.pk %}">Matrices prueba</a>
-</nav>  
+  <a class="tabs__item {% if active_tab == 'matrix' %}is-active{% endif %}"
+     href="{% url 'matrix:list' project_id=project.pk %}"
+     {% if active_tab == 'matrix' %}aria-current="page"{% endif %}>Matrices</a>
+</nav>

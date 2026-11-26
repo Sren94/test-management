@@ -3,6 +3,7 @@
 
 {% block content %}
 <main class="page">
+    {% include "projects/_tabs.html" %}
   <div class="page-header">
     <div>
       <h1 class="page-title">{{ project.name }}</h1>
@@ -33,7 +34,6 @@
     </div>
   </div>
 
-  {% include "projects/_tabs.html" %}
 
   <section class="card">
     <h2 class="section-title">Información del proyecto</h2>
