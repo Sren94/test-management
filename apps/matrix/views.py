@@ -12,7 +12,7 @@ from apps.imports.excel import ExcelImportError, detect_sheets, extract_import
 from apps.imports.forms import SheetsForm, UploadForm
 from apps.projects.models import Project
 
-from .forms import MatrixForm
+from .forms import MatrixForm, case_field_form
 from .models import Matrix, MatrixCase
 SESSION_PREFIX = "matrix_import"  # one pending Excel per user and matrix
 
@@ -156,6 +156,10 @@ class MatrixDetailView(MatrixAccessMixin, TemplateView):
             imported=bool(viewer_data),
             can_import=self.can_manage and matrix.is_active,
             viewer_data=viewer_data,
+            viewer_options={
+                "channels": list(MatrixCase.Channel.choices),
+                "statuses": list(MatrixCase.Status.choices),
+            },
             cases_count=len(viewer_data),
             steps_count=sum(len(case["steps"]) for case in viewer_data),
         )
@@ -267,3 +271,23 @@ class ImportCancelView(ImportEndpoint):
         self.get_matrix(active=True)
         self.clear_pending()
         return JsonResponse({"ok": True})
+    
+class CaseFieldUpdateView(MatrixAccessMixin, View):
+    """Autosave of ONE editable field of a case. Only who can manage the project."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        case = get_object_or_404(MatrixCase.objects.of_matrix(matrix), pk=kwargs["case_pk"])
+        field = request.POST.get("field", "")
+        form = case_field_form(field, request.POST.get("value", ""), case)
+        if form is None:
+            return fail("Ese campo no se puede modificar.")
+        if not form.is_valid():
+            return fail(" ".join(form.errors.get(field, [])) or "Valor no válido.")
+        MatrixCase.objects.update_fields(case, **form.cleaned_data)
+        value = form.cleaned_data[field]
+        if hasattr(value, "isoformat"):  # the date
+            value = value.isoformat()
+        return JsonResponse({"ok": True, "value": value or ""})

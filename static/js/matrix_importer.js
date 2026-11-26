@@ -177,9 +177,10 @@
         case_type: matrix.case_type || "",
         expected_result: matrix.expected_result || "",
         preconditions: matrix.preconditions || "",
+        region: matrix.region || "",
         comment: matrix.comment || "",
-        status: item.status,
-        status_label: item.status_label,
+        link_status: item.status,
+        link_label: item.status_label,
         sheet: {
           name: sheet.name || "",
           summary: sheet.summary || "",
@@ -312,7 +313,7 @@
   [ui.matrix, ui.steps].forEach((select) => select.addEventListener("change", () => schedulePreview(200)));
 
   ui.save.addEventListener("click", async () => {
-    if (replacing && !confirm("Se reemplazarán TODOS los casos y pasos actuales de esta matriz. ¿Continuar?")) return;
+    if (replacing && !confirm("Se reemplazarán TODOS los casos y pasos actuales de esta matriz, incluidos los cambios hechos a mano (estatus, ID Jira, fecha, canal y comentario). ¿Continuar?")) return;
     ui.save.disabled = true;
     setStatus("Guardando la importación…", true);
     showError("");

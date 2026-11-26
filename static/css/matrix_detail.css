@@ -94,3 +94,33 @@
   .mv-list { max-height: 35vh; }
   .mw { padding: 1rem; }
 }
+/* ---------- tracking (autosaved fields) ---------- */
+.mv-hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+.mv-input { width: 100%; box-sizing: border-box; padding: .45rem .6rem; border: 1px solid var(--color-border, #d1d5db); border-radius: 8px; background: #fff; font: inherit; }
+textarea.mv-input { min-height: 4.5rem; resize: vertical; }
+.mv-input:focus { outline: 2px solid rgba(0, 87, 184, .3); border-color: var(--color-primary, #0057b8); }
+.mv-input.is-invalid { border-color: #dc2626; }
+
+.mv-field dt label { font: inherit; }
+.mv-save { margin-left: .5rem; font-size: .75rem; font-weight: 400; color: var(--color-muted, #6b7280); }
+.mv-save.is-ok { color: #16a34a; }
+.mv-save.is-error { color: #dc2626; }
+
+/* ---------- status colors (list chips and the status select) ---------- */
+.mv-chip.mv-st-PASSED, .mv-input.mv-st-PASSED { background: #c5e3a1; color: #2f5d14; }   /* pistachio green */
+.mv-chip.mv-st-FAILED, .mv-input.mv-st-FAILED { background: #ea580c; color: #fff; }      /* strong orange */
+.mv-chip.mv-st-BLOCKED, .mv-input.mv-st-BLOCKED { background: #fde047; color: #422006; } /* yellow */
+.mv-chip.mv-st-IN_PROGRESS, .mv-input.mv-st-IN_PROGRESS { background: #fed7aa; color: #9a3412; } /* light orange */
+.mv-chip.mv-st-NA, .mv-chip.mv-st-NOT_EXECUTED,
+.mv-input.mv-st-NA, .mv-input.mv-st-NOT_EXECUTED { background: #e5e7eb; color: #374151; } /* gray */
+.mv-input[class*="mv-st-"] { font-weight: 600; }
+
+/* ---------- live refresh ---------- */
+.mv-save.is-remote { color: #2563eb; }
+.mv-flash { animation: mv-flash 1.6s ease-out; }
+@keyframes mv-flash {
+  from { box-shadow: 0 0 0 3px rgba(250, 204, 21, .9); }
+  to { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0); }
+}
+.mv-banner { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; padding: .6rem .9rem; border: 1px solid #f59e0b; border-radius: 10px; background: #fffbeb; color: #92400e; }

@@ -93,7 +93,14 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
                 }
             else:  # the case only exists in the steps sheet
                 values = {"number": item["id"], "name": item["name"]}
-            cases.append(self.model(matrix=matrix, position=position, **values))
+            cases.append(
+                self.model(
+                    matrix=matrix,
+                    position=position,
+                    status=self.model.Status.NOT_EXECUTED,  # an import always starts here
+                    **values,
+                )
+            )
         created = self.bulk_create(cases, batch_size=500)
 
         step_fields = {field.name for field in MatrixStep._meta.concrete_fields}
@@ -131,6 +138,7 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
             first = steps[0] if steps else None
             data.append(
                 {
+                    "id": case.pk,
                     "number": case.number,
                     "block": case.block,
                     "scenario": case.scenario,
@@ -139,6 +147,11 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
                     "case_type": case.case_type,
                     "expected_result": case.expected_result,
                     "preconditions": case.preconditions,
+                    "region": case.region,
+                    "channel_region": case.channel_region,
+                    "jira_id": case.jira_id,
+                    "status": case.status,
+                    "execution_date": case.execution_date.isoformat() if case.execution_date else "",
                     "comment": case.comment,
                     "sheet": {key: getattr(first, key) if first else "" for key in sheet_keys},
                     "steps": [
@@ -153,6 +166,20 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
                 }
             )
         return data
+    def update_fields(self, case, **values):
+        """Saves only the given fields of a case (the hand-edited ones)."""
+        for name, value in values.items():
+            setattr(case, name, value)
+        case.save(update_fields=list(values))
+        return case
+    def tracking_state(self, matrix) -> dict:
+        """Current values of the hand-edited fields of every case: {case id: {field: value}}."""
+        fields = ("channel_region", "jira_id", "status", "execution_date", "comment")
+        state = {}
+        for row in self.of_matrix(matrix).values("pk", *fields):
+            row["execution_date"] = row["execution_date"].isoformat() if row["execution_date"] else ""
+            state[str(row.pop("pk"))] = row
+        return state
 
 
 class MatrixStepQuerySet(models.QuerySet):

@@ -123,3 +123,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Live refresh of the matrix detail page (milliseconds).
+# Testing: 3 seconds. Production: 5 * 60 * 1000 (5 minutes).
+MATRIX_SYNC_INTERVAL_MS = 3000
+

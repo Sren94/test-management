@@ -15,4 +15,5 @@ urlpatterns = [
     path("<int:pk>/import/preview/", views.ImportPreviewView.as_view(), name="import_preview"),
     path("<int:pk>/import/save/", views.ImportSaveView.as_view(), name="import_save"),
     path("<int:pk>/import/cancel/", views.ImportCancelView.as_view(), name="import_cancel"),
+    path("<int:pk>/cases/<int:case_pk>/update/", views.CaseFieldUpdateView.as_view(), name="case_update"),
 ]
