@@ -13,8 +13,22 @@ from apps.imports.forms import SheetsForm, UploadForm
 from apps.projects.models import Project
 
 from .forms import MatrixForm, case_field_form
+from .managers import clean_text
 from .models import Matrix, MatrixCase
+
 SESSION_PREFIX = "matrix_import"  # one pending Excel per user and matrix
+
+
+def clean_deep(value):
+    """Cleans every text of the import JSON (Excel's "_x000D_" marks become line breaks),
+    so the preview and what is saved are both clean."""
+    if isinstance(value, str):
+        return clean_text(value)
+    if isinstance(value, list):
+        return [clean_deep(item) for item in value]
+    if isinstance(value, dict):
+        return {key: clean_deep(item) for key, item in value.items()}
+    return value
 
 
 class MatrixAccessMixin(LoginRequiredMixin):
@@ -166,7 +180,7 @@ class MatrixDetailView(MatrixAccessMixin, TemplateView):
         return context
 
 
-# --- import (JSON endpoints used by static/js/matrix_import.js) ---------------
+# --- import (JSON endpoints used by static/js/matrix_importer.js) -------------
 def fail(message, status=400):
     return JsonResponse({"error": message}, status=status)
 
@@ -194,7 +208,11 @@ class ImportEndpoint(MatrixAccessMixin, View):
             temp.discard(data.get("token"))
 
     def run(self, request):
-        """Reads the chosen sheets of the pending Excel. Returns (result, error response)."""
+        """Reads the chosen sheets of the pending Excel.
+
+        Returns (data, error response). data is the import JSON already cleaned, and it is
+        the single source for both the preview and the save.
+        """
         pending = self.pending()
         if not pending:
             return None, fail("Sube primero el archivo Excel.", status=409)
@@ -210,7 +228,7 @@ class ImportEndpoint(MatrixAccessMixin, View):
             )
         except ExcelImportError as error:
             return None, fail(str(error))
-        return result, None
+        return clean_deep(result.to_dict()), None
 
 
 class ImportUploadView(ImportEndpoint):
@@ -242,10 +260,10 @@ class ImportUploadView(ImportEndpoint):
 class ImportPreviewView(ImportEndpoint):
     def post(self, request, *args, **kwargs):
         self.get_matrix(active=True)
-        result, error = self.run(request)
+        data, error = self.run(request)
         if error:
             return error
-        return JsonResponse({"data": result.to_dict()})
+        return JsonResponse({"data": data})
 
 
 class ImportSaveView(ImportEndpoint):
@@ -257,10 +275,10 @@ class ImportSaveView(ImportEndpoint):
                 "La matriz ya fue importada. Usa «Reimportar» para reemplazar su contenido.",
                 status=409,
             )
-        result, error = self.run(request)
+        data, error = self.run(request)
         if error:
             return error
-        cases, steps = MatrixCase.objects.replace_for(matrix, result.to_dict())
+        cases, steps = MatrixCase.objects.replace_for(matrix, data)
         self.clear_pending()  # the Excel is deleted: only the data stays
         messages.success(request, f"Importación guardada: {cases} casos y {steps} pasos.")
         return JsonResponse({"redirect": self.detail_url()})
@@ -271,7 +289,9 @@ class ImportCancelView(ImportEndpoint):
         self.get_matrix(active=True)
         self.clear_pending()
         return JsonResponse({"ok": True})
-    
+
+
+# --- autosave of the hand-edited fields ---------------------------------------
 class CaseFieldUpdateView(MatrixAccessMixin, View):
     """Autosave of ONE editable field of a case. Only who can manage the project."""
 

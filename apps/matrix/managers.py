@@ -1,3 +1,5 @@
+import re
+
 from django.db import models, transaction
 
 
@@ -58,9 +60,20 @@ class MatrixManager(models.Manager.from_queryset(MatrixQuerySet)):
 CASE_KEYS = {"id": "number", "case_name": "name"}
 
 
+def clean_text(value):
+    """Excel writes a carriage return as the text "_x000D_". Turn it into a real line break
+    and keep "\\n" as the only line separator. Non-text values are returned as they are."""
+    if not isinstance(value, str) or not value:
+        return value
+    value = re.sub(r"_x000[dD]_", "\r", value)
+    return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def block_values(block) -> dict:
-    """{"row": 4, "fields": [{"key", "label", "value"}, ...]} -> {key: value}."""
-    return {item["key"]: item["value"] for item in block["fields"]} if block else {}
+    """{"row": 4, "fields": [{"key", "label", "value"}, ...]} -> {key: value} (clean text)."""
+    if not block:
+        return {}
+    return {item["key"]: clean_text(item["value"]) for item in block["fields"]}
 
 
 class MatrixCaseQuerySet(models.QuerySet):
@@ -92,7 +105,7 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
                     for key, value in block_values(item["matrix"]).items()
                 }
             else:  # the case only exists in the steps sheet
-                values = {"number": item["id"], "name": item["name"]}
+                values = {"number": clean_text(item["id"]), "name": clean_text(item["name"])}
             cases.append(
                 self.model(
                     matrix=matrix,
@@ -118,19 +131,20 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
                         case=case,
                         position=position,
                         case_number=case_number,
-                        step_id=step["step_id"],
-                        action=step["action"],
-                        expected_result=step["expected_result"],
-                        comments=step["comments"],
+                        step_id=clean_text(step["step_id"]),
+                        action=clean_text(step["action"]),
+                        expected_result=clean_text(step["expected_result"]),
+                        comments=clean_text(step["comments"]),
                         **detail,
                     )
                 )
         MatrixStep.objects.bulk_create(steps, batch_size=500)
         return len(created), len(steps)
-    
+
     def viewer_data(self, matrix) -> list:
         """The matrix as plain data for the viewer (static/js/matrix_viewer.js): only the
-        fields that are shown. The steps-sheet fields come from the first step of the case."""
+        fields that are shown. The steps-sheet fields come from the first step of the case.
+        Text is cleaned here too, so matrices imported before the fix also display well."""
         sheet_keys = ("name", "summary", "preconditions", "input_data", "sisap_folio", "phase")
         data = []
         for case in self.of_matrix(matrix).with_steps():
@@ -139,47 +153,42 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
             data.append(
                 {
                     "id": case.pk,
-                    "number": case.number,
-                    "block": case.block,
-                    "scenario": case.scenario,
-                    "complexity": case.complexity,
-                    "name": case.name,
-                    "case_type": case.case_type,
-                    "expected_result": case.expected_result,
-                    "preconditions": case.preconditions,
-                    "region": case.region,
+                    "number": clean_text(case.number),
+                    "block": clean_text(case.block),
+                    "scenario": clean_text(case.scenario),
+                    "complexity": clean_text(case.complexity),
+                    "name": clean_text(case.name),
+                    "case_type": clean_text(case.case_type),
+                    "expected_result": clean_text(case.expected_result),
+                    "preconditions": clean_text(case.preconditions),
+                    "region": clean_text(case.region),
                     "channel_region": case.channel_region,
                     "jira_id": case.jira_id,
                     "status": case.status,
                     "execution_date": case.execution_date.isoformat() if case.execution_date else "",
-                    "comment": case.comment,
-                    "sheet": {key: getattr(first, key) if first else "" for key in sheet_keys},
+                    "comment": clean_text(case.comment),
+                    "sheet": {
+                        key: clean_text(getattr(first, key)) if first else "" for key in sheet_keys
+                    },
                     "steps": [
                         {
-                            "step_id": step.step_id,
-                            "action": step.action,
-                            "expected_result": step.expected_result,
-                            "comments": step.comments,
+                            "step_id": clean_text(step.step_id),
+                            "action": clean_text(step.action),
+                            "expected_result": clean_text(step.expected_result),
+                            "comments": clean_text(step.comments),
                         }
                         for step in steps
                     ],
                 }
             )
         return data
+
     def update_fields(self, case, **values):
         """Saves only the given fields of a case (the hand-edited ones)."""
         for name, value in values.items():
             setattr(case, name, value)
         case.save(update_fields=list(values))
         return case
-    def tracking_state(self, matrix) -> dict:
-        """Current values of the hand-edited fields of every case: {case id: {field: value}}."""
-        fields = ("channel_region", "jira_id", "status", "execution_date", "comment")
-        state = {}
-        for row in self.of_matrix(matrix).values("pk", *fields):
-            row["execution_date"] = row["execution_date"].isoformat() if row["execution_date"] else ""
-            state[str(row.pop("pk"))] = row
-        return state
 
 
 class MatrixStepQuerySet(models.QuerySet):

@@ -71,6 +71,9 @@
     return node;
   }
 
+  // Excel writes a carriage return as the text "_x000D_". Turn it into a real line break.
+  const clean = (text) => String(text ?? "").replace(/_x000D_/gi, "\r").replace(/\r\n?/g, "\n");
+
   async function post(url, body) {
     const response = await fetch(url, {
       method: "POST",
@@ -164,16 +167,17 @@
 
   // The import JSON -> the shape the viewer needs (same as the saved matrix).
   function toViewerCases(data) {
-    const values = (block) => Object.fromEntries((block ? block.fields : []).map((item) => [item.key, item.value]));
+    const values = (block) =>
+      Object.fromEntries((block ? block.fields : []).map((item) => [item.key, clean(item.value)]));
     return data.cases.map((item) => {
       const matrix = values(item.matrix);
       const sheet = values(item.steps);
       return {
-        number: matrix.id || item.id || "",
+        number: matrix.id || clean(item.id),
         block: matrix.block || "",
         scenario: matrix.scenario || "",
         complexity: matrix.complexity || "",
-        name: matrix.case_name || item.name || "",
+        name: matrix.case_name || clean(item.name),
         case_type: matrix.case_type || "",
         expected_result: matrix.expected_result || "",
         preconditions: matrix.preconditions || "",
@@ -189,7 +193,14 @@
           sisap_folio: sheet.sisap_folio || "",
           phase: sheet.phase || "",
         },
-        steps: item.steps ? item.steps.steps : [],
+        steps: item.steps
+          ? item.steps.steps.map((step) => ({
+              step_id: clean(step.step_id),
+              action: clean(step.action),
+              expected_result: clean(step.expected_result),
+              comments: clean(step.comments),
+            }))
+          : [],
       };
     });
   }
