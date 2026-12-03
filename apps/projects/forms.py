@@ -5,11 +5,22 @@ from apps.teams.models import Team
 
 from .models import Project, ProjectAssignment
 
+OPTIONAL_LABELS = {
+    "test_ticket": "Ticket de pruebas",
+    "supplies_folio": "Folio de insumos",
+}
+
+
 class ProjectCreateForm(forms.ModelForm):
     class Meta:
         model = Project
-        fields = ("name", "sisap_folio", "team")
-        labels = {"name": "Nombre", "sisap_folio": "Folio SISAP", "team": "Equipo"}
+        fields = ("name", "sisap_folio", "test_ticket", "supplies_folio", "team")
+        labels = {
+            "name": "Nombre",
+            "sisap_folio": "Folio SISAP",
+            "team": "Equipo",
+            **OPTIONAL_LABELS,
+        }
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
@@ -29,6 +40,8 @@ class ProjectCreateForm(forms.ModelForm):
         return Project.objects.create_with_creator(
             name=data["name"],
             sisap_folio=data["sisap_folio"],
+            test_ticket=data["test_ticket"],
+            supplies_folio=data["supplies_folio"],
             team=data["team"],
             created_by=self.user,
         )
@@ -39,11 +52,13 @@ class ProjectUpdateForm(forms.ModelForm):
 
     class Meta:
         model = Project
-        fields = ("name", "sisap_folio")
-        labels = {"name": "Nombre", "sisap_folio": "Folio SISAP"}
+        fields = ("name", "sisap_folio", "test_ticket", "supplies_folio")
+        labels = {"name": "Nombre", "sisap_folio": "Folio SISAP", **OPTIONAL_LABELS}
 
     def clean_name(self):
         return " ".join(self.cleaned_data["name"].split())
+
+
 class ProjectAssignForm(forms.Form):
     """Picks a person of the project's team who is not assigned yet."""
 

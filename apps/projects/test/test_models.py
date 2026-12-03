@@ -65,3 +65,6 @@ def test_active_and_archived(make_team, make_project):
     archived = make_project(team, "Archivado", is_active=False)
     assert list(Project.objects.active()) == [live]
     assert list(Project.objects.archived()) == [archived]
+def test_the_new_fields_are_optional(make_team):
+    project = Project.objects.create(team=make_team("QA Web"), name="P", sisap_folio="S-1")
+    assert (project.test_ticket, project.supplies_folio) == ("", "")

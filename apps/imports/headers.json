@@ -1,0 +1,62 @@
+{
+  "_help": "Header variants. Edit this file, not the code. Every text (labels and variants) is compared in lowercase, without accents, with collapsed spaces, without a final dot or colon and without spaces around '/' and '-', so 'Región ', 'REGION', 'NO.' and 'ID - Paso' need no extra variants. A header can belong to ONE field per section. Fields with 'required': true must exist as a column; the rest are extracted when present.",
+  "matrix": {
+    "title": "matriz de pruebas",
+    "fields": {
+      "id": {"label": "NO.", "required": true, "variants": ["n°", "nº", "num", "numero", "id"]},
+      "block": {"label": "Bloque", "required": true, "variants": ["vertical", "dominio", "vertical/dominio"]},
+      "scenario": {"label": "Escenario", "required": true, "variants": []},
+      "complexity": {"label": "Complejidad", "required": true, "variants": []},
+      "case_name": {"label": "Nombre del caso de Prueba", "required": true, "variants": ["nombre", "nombre del caso", "nombre caso de prueba", "caso de prueba"]},
+      "case_type": {"label": "Tipo de Caso de Prueba", "required": true, "variants": ["tipo de caso", "tipo caso de prueba"]},
+      "expected_result": {"label": "Resultado Esperado", "required": true, "variants": ["resultados esperados"]},
+      "preconditions": {"label": "Precondiciones", "required": true, "variants": ["precondicion"]},
+      "comment": {"label": "Comentario", "required": true, "variants": ["comentarios"]},
+      "region": {"label": "Región", "required": true, "variants": ["regiones"]}
+    }
+  },
+  "steps": {
+    "title": "pasos de los casos de prueba",
+    "fields": {
+      "id": {"label": "ID", "required": true, "variants": []},
+      "name": {"label": "Nombre", "required": true, "variants": []},
+      "summary": {"label": "Summary", "required": true, "variants": []},
+      "preconditions": {"label": "Precondiciones", "required": true, "variants": ["precondicion"]},
+      "input_data": {"label": "Datos de entrada", "required": true, "variants": []},
+      "step_id": {"label": "ID-Paso", "required": true, "variants": ["id paso", "idpaso"]},
+      "action": {"label": "Pasos", "required": true, "variants": ["paso"]},
+      "expected_result": {"label": "Resultado esperado", "required": true, "variants": []},
+      "comments": {"label": "Comentarios", "required": true, "variants": ["comentario"]},
+
+      "isd": {"label": "ISD", "variants": []},
+      "interface": {"label": "Interfaz", "variants": []},
+      "fd": {"label": "FD", "variants": []},
+      "bpd": {"label": "BPD", "variants": []},
+      "crd_addendum": {"label": "CRD / Addendum", "variants": ["crd addendum", "crd"]},
+      "module": {"label": "Módulo", "variants": []},
+      "group": {"label": "Grupo", "variants": []},
+      "bp": {"label": "BP", "variants": []},
+      "bp_management": {"label": "Gerencia BP", "variants": []},
+      "legacy": {"label": "Legado", "variants": []},
+      "legacy_manager": {"label": "Gerente legado", "variants": []},
+      "topic": {"label": "Topic", "variants": []},
+      "project_folio": {"label": "Folio proyecto", "variants": ["folio de proyecto"]},
+      "sisap_folio": {"label": "Folio SISAP", "variants": []},
+      "version": {"label": "Versión", "variants": []},
+      "phase": {"label": "Fase", "variants": []},
+      "cycle": {"label": "Ciclo", "variants": []},
+      "execution_type": {"label": "Tipo de ejecución", "variants": []},
+      "planned_execution_date": {"label": "Fecha de planeación de ejecución", "variants": []},
+      "test_case_origin": {"label": "Origen de Test Cases", "variants": []},
+      "designed_by": {"label": "Diseñado por", "variants": []},
+      "priority": {"label": "Prioridad", "variants": []},
+      "complexity": {"label": "Complejidad", "variants": []},
+      "period": {"label": "Periodo", "variants": []},
+      "telcel_area": {"label": "Area Telcel", "variants": []},
+      "label": {"label": "Label", "variants": []},
+      "offer_type_verticals": {"label": "Tipo de oferta verticales", "variants": []},
+      "requirement_type_verticals": {"label": "Tipo requerimiento verticales", "variants": []},
+      "verticals": {"label": "Vertical(es)", "variants": ["verticales", "vertical"]}
+    }
+  }
+}

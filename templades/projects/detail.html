@@ -3,6 +3,7 @@
 
 {% block content %}
 <main class="page">
+    {% include "projects/_tabs.html" %}
   <div class="page-header">
     <div>
       <h1 class="page-title">{{ project.name }}</h1>
@@ -33,9 +34,13 @@
     </div>
   </div>
 
+
   <section class="card">
+    <h2 class="section-title">Información del proyecto</h2>
     <dl class="meta">
       <div><dt>Folio SISAP</dt><dd>{{ project.sisap_folio }}</dd></div>
+      <div><dt>Ticket de pruebas</dt><dd>{{ project.test_ticket|default:"—" }}</dd></div>
+      <div><dt>Folio de insumos</dt><dd>{{ project.supplies_folio|default:"—" }}</dd></div>
       <div><dt>Equipo</dt><dd>{{ project.team.name }}</dd></div>
       <div><dt>Creado el</dt><dd>{{ project.created_at|date:"d/m/Y" }}</dd></div>
       <div>
@@ -71,7 +76,7 @@
             <tr>
               <td>{{ a.user.get_full_name }}</td>
               <td>{{ a.user.username }}</td>
-              <td>{{ a.assigned_at|date:"d/m/Y" }}</td>
+              <td>{{ a.assigned_at|date:"d/m/Y H:i" }}</td>
               {% if project.can_manage %}
                 <td>
                   <form method="post" action="{% url 'projects:unassign' project.pk a.pk %}"
@@ -124,8 +129,8 @@
               <tr>
                 <td>{{ a.user.get_full_name }}</td>
                 <td>{{ a.user.username }}</td>
-                <td>{{ a.assigned_at|date:"d/m/Y" }}</td>
-                <td>{{ a.removed_at|date:"d/m/Y" }}</td>
+                <td>{{ a.assigned_at|date:"d/m/Y H:i" }}</td>
+                <td>{{ a.removed_at|date:"d/m/Y H:i" }}</td>
               </tr>
             {% empty %}
               <tr><td colspan="4" class="muted">Nadie ha sido quitado de este proyecto.</td></tr>

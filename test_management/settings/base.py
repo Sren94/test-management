@@ -38,6 +38,8 @@ LOCAL_APPS=[
     'apps.teams',
     'apps.panel',
     'apps.projects',
+    'apps.imports',
+    "apps.matrix",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
@@ -120,4 +122,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Live refresh of the matrix detail page (milliseconds).
+# Testing: 3 seconds. Production: 5 * 60 * 1000 (5 minutes).
+MATRIX_SYNC_INTERVAL_MS = 3000
 

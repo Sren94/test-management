@@ -104,3 +104,62 @@ def test_user_list_search(sysadmin_client, make_user):
     make_user("beto")
     response = sysadmin_client.get(reverse("panel:user_list"), {"q": "ana"})
     assert [u.username for u in response.context["users"]] == ["ana"]
+# --- creating admins --------------------------------------------------------
+def create_admin_data(**overrides):
+    return {**DATA, "is_admin": "on", **overrides}
+
+
+def test_create_admin_shows_a_temporary_password_once(sysadmin_client):
+    response = sysadmin_client.post(reverse("panel:user_create"), create_admin_data())
+    assert response.status_code == 200
+    assert response["Cache-Control"] == "no-store"
+    temp = response.context["temp_password"]
+    user = User.objects.get(username="prueba")
+    assert user.is_superuser and user.is_staff
+    assert user.check_password(temp)
+    assert not user.check_password("prueba")
+    assert user.must_change_password is True
+
+
+def test_a_regular_user_is_not_an_admin_when_the_box_is_not_checked(sysadmin_client):
+    sysadmin_client.post(reverse("panel:user_create"), DATA)
+    user = User.objects.get(username="prueba")
+    assert user.is_superuser is False
+    assert user.check_password("prueba")
+
+
+def test_the_new_admin_must_change_the_password_before_using_the_panel(sysadmin_client, client):
+    response = sysadmin_client.post(reverse("panel:user_create"), create_admin_data())
+    temp = response.context["temp_password"]
+    assert client.login(username="prueba", password=temp)
+    response = client.get(reverse("panel:user_list"))
+    assert response.status_code == 302
+    assert response["Location"] == reverse("accounts:password_change")
+
+
+def test_an_admin_created_in_the_panel_is_never_offered_for_teams(sysadmin_client, make_team):
+    sysadmin_client.post(reverse("panel:user_create"), create_admin_data())
+    team = make_team("QA Web")
+    response = sysadmin_client.get(reverse("panel:team_detail", args=[team.pk]))
+    offered = [u.username for u in response.context["add_form"].fields["user"].queryset]
+    assert "prueba" not in offered
+
+
+def test_a_non_admin_cannot_create_an_admin(login, make_user):
+    response = login(make_user("ana")).post(reverse("panel:user_create"), create_admin_data())
+    assert response.status_code == 403
+    assert not User.objects.filter(username="prueba").exists()
+
+
+def test_the_create_form_shows_the_admin_checkbox(sysadmin_client):
+    response = sysadmin_client.get(reverse("panel:user_create"))
+    assert "Es administrador" in response.content.decode()
+    assert 'name="is_admin"' in response.content.decode()
+
+
+def test_the_admin_checkbox_is_not_shown_when_editing(sysadmin_client, make_user):
+    user = make_user("ana")
+    response = sysadmin_client.get(reverse("panel:user_edit", args=[user.pk]))
+    page = response.content.decode()
+    assert 'name="is_admin"' not in page
+    assert "Es administrador" not in page

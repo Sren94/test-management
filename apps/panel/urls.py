@@ -31,4 +31,9 @@ urlpatterns = [
         views.UserResetPasswordView.as_view(),
         name="user_reset_password",
     ),
+    path(
+        "teams/<int:pk>/members/<int:membership_pk>/move/",
+        views.MembershipMoveView.as_view(),
+        name="membership_move",
+    ),
 ]

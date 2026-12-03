@@ -39,18 +39,28 @@ class UserCreateView(AdminRequiredMixin, FormView):
     extra_context = {
         "title": "Nuevo usuario",
         "intro": (
-            "La contraseña inicial será el nombre de usuario y deberá cambiarla al entrar. "
-            "El equipo y el cargo se asignan después, desde el panel de equipos."
+            "El equipo y el cargo se asignan después, desde el panel de equipos. "
+            "Un administrador no pertenece a equipos."
         ),
         "submit_label": "Crear usuario",
     }
 
     def form_valid(self, form):
-        user = form.save()
-        messages.success(
-            self.request, f"Usuario {user.username} creado. Su contraseña inicial es su usuario."
+        user, temp_password = form.save()
+        if temp_password is None:
+            messages.success(
+                self.request,
+                f"Usuario {user.username} creado. Su contraseña inicial es su usuario.",
+            )
+            return super().form_valid(form)
+        # An admin: show the temporary password ONCE, without redirecting.
+        response = render(
+            self.request,
+            "panel/users/temp_password.html",
+            {"target": user, "temp_password": temp_password, "created_admin": True},
         )
-        return super().form_valid(form)
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class UserUpdateView(AdminRequiredMixin, UpdateView):
@@ -226,3 +236,46 @@ class MembershipRemoveView(AdminRequiredMixin, View):
             message += f" Se cerraron {closed} asignación(es) a proyectos de este equipo."
         messages.success(request, message)
         return redirect("panel:team_detail", pk=pk)
+class MembershipMoveView(AdminRequiredMixin, FormView):
+    """Moves someone from THIS team to another one, in a single operation."""
+
+    template_name = "panel/teams/move.html"
+    form_class = MembershipMoveForm
+
+    def get_membership(self):
+        if not hasattr(self, "_membership"):
+            self._membership = get_object_or_404(
+                Membership.objects.select_related("user", "team", "role"),
+                pk=self.kwargs["membership_pk"],
+                team_id=self.kwargs["pk"],
+            )
+        return self._membership
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["membership"] = self.get_membership()
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["membership"] = self.get_membership()
+        return context
+
+    def form_valid(self, form):
+        membership = self.get_membership()
+        origin, user = membership.team, membership.user
+        result = Membership.objects.move(
+            membership, to_team=form.cleaned_data["team"], role=form.cleaned_data["role"]
+        )
+        if result is None:
+            messages.error(self.request, "No se pudo mover a esa persona a ese equipo.")
+        else:
+            new_membership, closed = result
+            message = (
+                f"{user.get_full_name()} fue movido de {origin.name} a "
+                f"{new_membership.team.name} como {new_membership.role.label}."
+            )
+            if closed:
+                message += f" Se cerraron {closed} asignación(es) a proyectos de {origin.name}."
+            messages.success(self.request, message)
+        return redirect("panel:team_detail", pk=origin.pk)

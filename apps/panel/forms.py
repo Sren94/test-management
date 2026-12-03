@@ -5,6 +5,16 @@ from apps.teams.models import Membership, Role, Team
 
 
 class UserCreateForm(forms.ModelForm):
+    is_admin = forms.BooleanField(
+        label="Es administrador",
+        required=False,
+        help_text=(
+            "Los administradores gestionan todo el sistema; no pertenecen a equipos ni crean "
+            "proyectos. Se les genera una contraseña temporal. Los demás usuarios empiezan "
+            "con su nombre de usuario como contraseña."
+        ),
+    )
+
     class Meta:
         model = User
         fields = ("username", "first_name", "last_name", "email")
@@ -19,14 +29,21 @@ class UserCreateForm(forms.ModelForm):
         return self.cleaned_data["email"].lower()
 
     def save(self, commit=True):
-        """Creates the user through the manager (initial password = username)."""
+        """Creates the user through the manager.
+
+        Returns (user, temp_password). temp_password is None for regular users, whose
+        initial password is their username; admins get a random temporary one.
+        """
         data = self.cleaned_data
-        return User.objects.create_user(
-            username=data["username"],
-            email=data["email"],
-            first_name=data["first_name"],
-            last_name=data["last_name"],
-        )
+        common = {
+            "username": data["username"],
+            "email": data["email"],
+            "first_name": data["first_name"],
+            "last_name": data["last_name"],
+        }
+        if data.get("is_admin"):
+            return User.objects.create_admin(**common)
+        return User.objects.create_user(**common), None
 
 
 class UserUpdateForm(forms.ModelForm):
@@ -83,3 +100,17 @@ class MembershipRoleForm(forms.Form):
     """Changes the role of one membership."""
 
     role = RoleChoiceField(queryset=Role.objects.all())
+class MembershipMoveForm(forms.Form):
+    """Picks the destination team and the role the person will have there."""
+
+    team = forms.ModelChoiceField(
+        label="Equipo destino",
+        queryset=Team.objects.none(),
+        empty_label="Selecciona un equipo",
+    )
+    role = RoleChoiceField(label="Cargo en el equipo destino", queryset=Role.objects.all())
+
+    def __init__(self, *args, membership, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["team"].queryset = Team.objects.available_for(membership.user).order_by("name")
+        self.fields["role"].initial = membership.role  # keeps the same role by default

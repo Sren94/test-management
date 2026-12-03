@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ title }} · {{ project.name }} · Test Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrix_list.css' %}">
+
+<main class="page">
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ title }}</h1>
+      <p class="muted">{{ project.name }}</p>
+    </div>
+    <div class="table__actions">
+      <a class="btn btn--secondary" href="{% url 'matrix:list' project_id=project.pk %}">← Volver</a>
+    </div>
+  </div>
+
+  <section class="card form-card">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<p class="ml-error">{{ error }}</p>{% endfor %}
+      {% include "includes/field.html" with field=form.name %}
+      <div class="form-actions">
+        <button class="btn" type="submit">{{ submit_label }}</button>
+        <a class="btn btn--secondary" href="{% url 'matrix:list' project_id=project.pk %}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+</main>
+{% endblock %}
