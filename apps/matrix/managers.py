@@ -147,7 +147,7 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
         Text is cleaned here too, so matrices imported before the fix also display well."""
         sheet_keys = ("name", "summary", "preconditions", "input_data", "sisap_folio", "phase")
         data = []
-        for case in self.of_matrix(matrix).with_steps():
+        for case in self.of_matrix(matrix).with_steps().prefetch_related("supply_items"):
             steps = list(case.steps.all())
             first = steps[0] if steps else None
             data.append(
@@ -179,6 +179,18 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
                         }
                         for step in steps
                     ],
+                    "supplies": [
+                        {
+                            "id": supply.pk,
+                            "curp": supply.curp,
+                            "dn": supply.dn,
+                            "iccid": supply.iccid,
+                            "imei": supply.imei,
+                            "sku": supply.sku,
+                            "rfc": supply.rfc,
+                        }
+                        for supply in case.supply_items.all()
+                    ],
                 }
             )
         return data
@@ -206,5 +218,73 @@ class MatrixSupplyQuerySet(models.QuerySet):
         return self.filter(case__matrix=matrix)
 
 
+class MatrixSupplyQuerySet(models.QuerySet):
+    def of_case(self, case):
+        return self.filter(case=case)
+
+    def of_matrix(self, matrix):
+        return self.filter(case__matrix=matrix)
+
+
 class MatrixSupplyManager(models.Manager.from_queryset(MatrixSupplyQuerySet)):
-    pass
+    FIELDS = ("curp", "dn", "iccid", "imei", "sku", "rfc")
+
+    def link(self, matrix, data) -> dict:
+        """Matches the rows of the supplies import (apps.imports.supplies, to_dict()) with the
+        cases of the matrix, by ID. Nothing is saved.
+
+        A row with several IDs gives one supply per case. Returns the supplies to create
+        ("items"), the IDs without a case ("unmatched"), "warnings" and a "summary".
+        """
+        from apps.imports.supplies import normalize_id
+
+        from .models import MatrixCase
+
+        cases = {}
+        for pk, number, name in MatrixCase.objects.of_matrix(matrix).values_list("pk", "number", "name"):
+            cases.setdefault(normalize_id(number), (pk, number, name))
+
+        limits = {name: self.model._meta.get_field(name).max_length for name in self.FIELDS}
+        items, unmatched, warnings = [], [], []
+        seen = set()
+        for row in data["rows"]:
+            values = {key: value for key, value in row["values"].items() if key in limits}
+            too_long = [key.upper() for key, value in values.items() if len(value) > limits[key]]
+            if too_long:
+                warnings.append(f"Fila {row['row']}: {', '.join(too_long)} supera el largo permitido. Se omitió.")
+                continue
+            for supply_id in row["ids"]:
+                case = cases.get(normalize_id(supply_id))
+                if case is None:
+                    unmatched.append({"id": supply_id, "row": row["row"]})
+                    continue
+                key = (case[0], tuple(sorted(values.items())))
+                if key in seen:  # the same supply twice for the same case
+                    continue
+                seen.add(key)
+                items.append(
+                    {"case_id": case[0], "number": case[1], "name": case[2], "row": row["row"], "values": values}
+                )
+
+        with_supplies = {item["case_id"] for item in items}
+        all_cases = {case[0] for case in cases.values()}
+        return {
+            "items": items,
+            "unmatched": unmatched,
+            "warnings": warnings,
+            "summary": {
+                "supplies": len(items),
+                "cases": len(with_supplies),
+                "unmatched": len(unmatched),
+                "cases_without": len(all_cases - with_supplies),
+            },
+        }
+
+    @transaction.atomic
+    def replace_for(self, matrix, link) -> int:
+        """Saves the result of link() as the supplies of the matrix. Everything the matrix had
+        is deleted first, so importing again replaces it. All or nothing."""
+        self.filter(case__matrix=matrix).delete()
+        supplies = [self.model(case_id=item["case_id"], **item["values"]) for item in link["items"]]
+        self.bulk_create(supplies, batch_size=500)
+        return len(supplies)

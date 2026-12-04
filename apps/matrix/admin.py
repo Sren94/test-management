@@ -25,6 +25,6 @@ class MatrixStepAdmin(admin.ModelAdmin):
 
 @admin.register(MatrixSupply)
 class MatrixSupplyAdmin(admin.ModelAdmin):
-    list_display = ("case", "curp", "dn", "iccid", "imei", "sku")
-    search_fields = ("curp", "dn", "iccid", "imei", "sku", "case__number")
+    list_display = ("case", "curp", "dn", "iccid", "imei", "sku", "rfc")
+    search_fields = ("curp", "dn", "iccid", "imei", "sku", "rfc", "case__number")
     raw_id_fields = ("case",)

@@ -221,6 +221,7 @@ class MatrixSupply(models.Model):
     iccid = models.CharField("ICCID", max_length=25, blank=True)
     imei = models.CharField("IMEI", max_length=20, blank=True)
     sku = models.CharField("SKU", max_length=50, blank=True)
+    rfc = models.CharField("RFC", max_length=20, blank=True)
 
     objects = MatrixSupplyManager()
 
@@ -230,5 +231,5 @@ class MatrixSupply(models.Model):
         verbose_name_plural = "insumos"
 
     def __str__(self) -> str:
-        values = [self.curp, self.dn, self.iccid, self.imei, self.sku]
+        values = [self.curp, self.dn, self.iccid, self.imei, self.sku, self.rfc]
         return " · ".join(value for value in values if value) or f"Insumo {self.pk}"

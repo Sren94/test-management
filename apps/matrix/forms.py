@@ -24,6 +24,22 @@ class MatrixForm(forms.ModelForm):
         return name
 
 
+class SupplySheetForm(forms.Form):
+    """The sheet chosen for the supplies import. It must be one of the sheets of the file."""
+
+    supplies_sheet = forms.CharField(error_messages={"required": "Elige la hoja de insumos."})
+
+    def __init__(self, *args, sheets, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.sheets = sheets
+
+    def clean_supplies_sheet(self):
+        value = self.cleaned_data["supplies_sheet"]
+        if value not in self.sheets:
+            raise forms.ValidationError("La hoja elegida no existe en el archivo.")
+        return value
+
+
 def case_field_form(field, value, instance):
     """A form with ONE editable field of a case, to validate an autosave.
 

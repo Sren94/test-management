@@ -1,0 +1,9 @@
+{
+  "id": ["ID", "ID_Matriz_UAT", "ID Matriz", "ID Caso", "NO", "No. Caso"],
+  "curp": ["CURP"],
+  "dn": ["DN", "MSISDN", "DN:MSISDN", "DN/MSISDN"],
+  "iccid": ["ICCID"],
+  "imei": ["IMEI"],
+  "sku": ["SKU"],
+  "rfc": ["RFC"]
+}

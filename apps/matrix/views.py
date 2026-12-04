@@ -12,11 +12,12 @@ from apps.imports.excel import ExcelImportError, detect_sheets, extract_import
 from apps.imports.forms import SheetsForm, UploadForm
 from apps.projects.models import Project
 
-from .forms import MatrixForm, case_field_form
+from .forms import MatrixForm, SupplySheetForm, case_field_form
 from .managers import clean_text
-from .models import Matrix, MatrixCase
+from .models import Matrix, MatrixCase, MatrixSupply
 
 SESSION_PREFIX = "matrix_import"  # one pending Excel per user and matrix
+SUPPLIES_SESSION_PREFIX = "matrix_supplies"  # the pending supplies Excel, kept apart
 
 
 def clean_deep(value):
@@ -311,3 +312,95 @@ class CaseFieldUpdateView(MatrixAccessMixin, View):
         if hasattr(value, "isoformat"):  # the date
             value = value.isoformat()
         return JsonResponse({"ok": True, "value": value or ""})
+    
+# --- supplies import (JSON endpoints, same rules as the cases import) ---------
+class SuppliesEndpoint(ImportEndpoint):
+    """Only who can manage the project. The matrix must be active and have cases."""
+
+    def session_key(self):
+        return f"{SUPPLIES_SESSION_PREFIX}:{self.kwargs['pk']}"
+
+    def check_cases(self, matrix):
+        if not MatrixCase.objects.of_matrix(matrix).exists():
+            return fail("Primero importa los casos de la matriz.", status=409)
+        return None
+
+    def read(self, request, matrix):
+        """Reads the chosen sheet of the pending Excel and links it with the cases.
+        Returns ({"data", "link"}, error response)."""
+        pending = self.pending()
+        if not pending:
+            return None, fail("Sube primero el archivo Excel.", status=409)
+        path = temp.path_of(pending["token"])
+        try:
+            info = detect_supply_sheets(path)
+            form = SupplySheetForm(request.POST, sheets=info.names)
+            if not form.is_valid():
+                errors = [error for items in form.errors.values() for error in items]
+                return None, fail(" ".join(errors))
+            data = extract_supplies(path, form.cleaned_data["supplies_sheet"]).to_dict()
+        except ExcelImportError as error:
+            return None, fail(str(error))
+        return {"data": data, "link": MatrixSupply.objects.link(matrix, data)}, None
+
+
+class SuppliesUploadView(SuppliesEndpoint):
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        error = self.check_cases(matrix)
+        if error:
+            return error
+        form = UploadForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return fail(" ".join(error for items in form.errors.values() for error in items))
+        temp.purge_old()
+        self.clear_pending()
+        uploaded = form.cleaned_data["file"]
+        token = temp.save_upload(uploaded)
+        try:
+            info = detect_supply_sheets(temp.path_of(token))
+        except ExcelImportError as error:
+            temp.discard(token)
+            return fail(str(error))
+        request.session[self.session_key()] = {"token": token, "filename": uploaded.name}
+        return JsonResponse({"filename": uploaded.name, "sheets": info.names, "supplies": info.supplies})
+
+
+class SuppliesPreviewView(SuppliesEndpoint):
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        error = self.check_cases(matrix)
+        if error:
+            return error
+        payload, error = self.read(request, matrix)
+        if error:
+            return error
+        return JsonResponse(payload)
+
+
+class SuppliesSaveView(SuppliesEndpoint):
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        error = self.check_cases(matrix)
+        if error:
+            return error
+        if MatrixSupply.objects.of_matrix(matrix).exists() and request.POST.get("replace") != "1":
+            return fail(
+                "La matriz ya tiene insumos. Usa «Reimportar» para reemplazarlos.", status=409
+            )
+        payload, error = self.read(request, matrix)
+        if error:
+            return error
+        if not payload["link"]["items"]:
+            return fail("Ningún insumo coincide con los casos de la matriz. Revisa los IDs.")
+        count = MatrixSupply.objects.replace_for(matrix, payload["link"])
+        self.clear_pending()  # the Excel is deleted: only the data stays
+        messages.success(request, f"Insumos guardados: {count}.")
+        return JsonResponse({"redirect": self.detail_url()})
+
+
+class SuppliesCancelView(SuppliesEndpoint):
+    def post(self, request, *args, **kwargs):
+        self.get_matrix(active=True)
+        self.clear_pending()
+        return JsonResponse({"ok": True})
