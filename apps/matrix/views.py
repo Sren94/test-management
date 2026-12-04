@@ -10,6 +10,7 @@ from django.views.generic import FormView, TemplateView
 from apps.imports import temp
 from apps.imports.excel import ExcelImportError, detect_sheets, extract_import
 from apps.imports.forms import SheetsForm, UploadForm
+from apps.imports.supplies import detect_supply_sheets, extract_supplies
 from apps.projects.models import Project
 
 from .forms import MatrixForm, SupplySheetForm, case_field_form
@@ -69,6 +70,11 @@ class MatrixAccessMixin(LoginRequiredMixin):
     def detail_url(self):
         return reverse(
             "matrix:detail", kwargs={"project_id": self.project.pk, "pk": self.kwargs["pk"]}
+        )
+
+    def supplies_url(self):
+        return reverse(
+            "matrix:supplies", kwargs={"project_id": self.project.pk, "pk": self.kwargs["pk"]}
         )
 
     def get_matrix(self, *, active=None):
@@ -154,7 +160,7 @@ class MatrixReactivateView(MatrixAccessMixin, View):
         return redirect(self.list_url())
 
 
-# --- matrix detail ("Ver") ----------------------------------------------------
+# --- matrix detail ("Casos y pasos") ------------------------------------------
 class MatrixDetailView(MatrixAccessMixin, TemplateView):
     """Imported matrix: the viewer with cases and steps. Not imported: the import panel (who
     can manage) or a notice (who can only see)."""
@@ -166,8 +172,10 @@ class MatrixDetailView(MatrixAccessMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         matrix = self.get_matrix()
         viewer_data = MatrixCase.objects.viewer_data(matrix)
+        supplies_count = MatrixSupply.objects.of_matrix(matrix).count()
         context.update(
             matrix=matrix,
+            matrix_tab="cases",
             imported=bool(viewer_data),
             can_import=self.can_manage and matrix.is_active,
             viewer_data=viewer_data,
@@ -177,6 +185,8 @@ class MatrixDetailView(MatrixAccessMixin, TemplateView):
             },
             cases_count=len(viewer_data),
             steps_count=sum(len(case["steps"]) for case in viewer_data),
+            supplies_count=supplies_count,
+            has_supplies=supplies_count > 0,
         )
         return context
 
@@ -292,7 +302,7 @@ class ImportCancelView(ImportEndpoint):
         return JsonResponse({"ok": True})
 
 
-# --- autosave of the hand-edited fields ---------------------------------------
+# --- autosave of the hand-edited fields of a case -----------------------------
 class CaseFieldUpdateView(MatrixAccessMixin, View):
     """Autosave of ONE editable field of a case. Only who can manage the project."""
 
@@ -312,7 +322,39 @@ class CaseFieldUpdateView(MatrixAccessMixin, View):
         if hasattr(value, "isoformat"):  # the date
             value = value.isoformat()
         return JsonResponse({"ok": True, "value": value or ""})
-    
+
+
+# --- supplies page ("Insumos") --------------------------------------------------
+class MatrixSuppliesView(MatrixAccessMixin, TemplateView):
+    """The supplies of the matrix: import them again or edit them by hand (who can manage),
+    or just see them (who can only see the project)."""
+
+    template_name = "matrix/supplies.html"
+    require_manage = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        matrix = self.get_matrix()
+        cases = list(MatrixCase.objects.of_matrix(matrix).values("pk", "number", "name"))
+        supplies_count = MatrixSupply.objects.of_matrix(matrix).count()
+        context.update(
+            matrix=matrix,
+            matrix_tab="supplies",
+            imported=bool(cases),
+            can_import=self.can_manage and matrix.is_active,
+            supplies_data={
+                "groups": MatrixSupply.objects.grouped(matrix),
+                "cases": [
+                    {"id": case["pk"], "number": case["number"], "name": clean_text(case["name"])}
+                    for case in cases
+                ],
+            },
+            supplies_count=supplies_count,
+            has_supplies=supplies_count > 0,
+        )
+        return context
+
+
 # --- supplies import (JSON endpoints, same rules as the cases import) ---------
 class SuppliesEndpoint(ImportEndpoint):
     """Only who can manage the project. The matrix must be active and have cases."""
@@ -396,7 +438,7 @@ class SuppliesSaveView(SuppliesEndpoint):
         count = MatrixSupply.objects.replace_for(matrix, payload["link"])
         self.clear_pending()  # the Excel is deleted: only the data stays
         messages.success(request, f"Insumos guardados: {count}.")
-        return JsonResponse({"redirect": self.detail_url()})
+        return JsonResponse({"redirect": self.supplies_url()})
 
 
 class SuppliesCancelView(SuppliesEndpoint):
@@ -404,3 +446,35 @@ class SuppliesCancelView(SuppliesEndpoint):
         self.get_matrix(active=True)
         self.clear_pending()
         return JsonResponse({"ok": True})
+
+
+# --- supplies: edit by hand (a supply = one record, shared by all its cases) --
+def parse_ids(request):
+    """The ids of the rows of one supply, sent as "1,2,3"."""
+    try:
+        return [int(item) for item in request.POST.get("ids", "").split(",") if item.strip()]
+    except ValueError:
+        return []
+
+
+class SupplyEndpoint(MatrixAccessMixin, View):
+    """Only who can manage the project. The matrix must be active."""
+
+    http_method_names = ["post"]
+
+
+class SupplyGroupUpdateView(SupplyEndpoint):
+    """Autosave of ONE field of a supply: it is saved in all the cases it belongs to."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        field = request.POST.get("field", "")
+        ids = parse_ids(request)
+        if field not in MatrixSupply.objects.FIELDS or not ids:
+            return fail("Datos inválidos.")
+        value = (clean_text(request.POST.get("value", "")) or "").strip()
+        max_length = MatrixSupply._meta.get_field(field).max_length
+        if len(value) > max_length:
+            return fail(f"Máximo {max_length} caracteres.")
+        updated = MatrixSupply.objects.update_group(matrix, ids, field, value)
+        return JsonResponse({"ok": True, "updated": updated})

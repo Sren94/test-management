@@ -124,3 +124,46 @@ textarea.mv-input { min-height: 4.5rem; resize: vertical; }
   to { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0); }
 }
 .mv-banner { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; padding: .6rem .9rem; border: 1px solid #f59e0b; border-radius: 10px; background: #fffbeb; color: #92400e; }
+/* ---------- supplies notice in the case panel ---------- */
+/* ===== supplies viewer (Insumos tab) ===== */
+#st-card { min-width: 0; max-width: 100%; }
+#st-root { min-width: 0; max-width: 100%; }
+
+.sv-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }
+.sv-search { flex: 1 1 200px; min-width: 0; padding: .45rem .7rem; border: 1px solid #d0d5dd; border-radius: 8px; }
+.sv-count { font-size: .8rem; color: #667085; }
+
+.sv-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid #e4e7ec; border-radius: 10px; background: #fff; }
+.sv-table { width: 100%; min-width: 900px; border-collapse: separate; border-spacing: 0; font-size: .875rem; }
+.sv-table th { text-align: left; padding: .6rem .7rem; background: #f9fafb; color: #475467; font-weight: 600; border-bottom: 1px solid #e4e7ec; white-space: nowrap; }
+.sv-table td { padding: .4rem .6rem; border-bottom: 1px solid #f2f4f7; vertical-align: middle; }
+.sv-table tr:last-child td { border-bottom: 0; }
+
+/* the Cases column stays in view while the table scrolls sideways */
+.sv-table .c-cases { position: sticky; left: 0; z-index: 1; min-width: 130px; max-width: 170px; background: #fff; box-shadow: 1px 0 0 #e4e7ec; }
+.sv-table th.c-cases { background: #f9fafb; z-index: 2; }
+
+.sv-table .c-curp { min-width: 180px; }
+.sv-table .c-dn, .sv-table .c-rfc { min-width: 125px; }
+.sv-table .c-iccid, .sv-table .c-imei { min-width: 150px; }
+.sv-table .c-sku { min-width: 120px; }
+.sv-actions { width: 90px; white-space: nowrap; }
+.sv-empty { text-align: center; color: #667085; padding: 1rem; }
+
+.sv-chips { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.sv-chip { display: inline-block; padding: .15rem .55rem; border-radius: 999px; background: #eef4ff; color: #3538cd; font-size: .8rem; font-weight: 600; }
+
+.st-input { width: 100%; min-width: 0; padding: .35rem .5rem; border: 1px solid transparent; border-radius: 6px; background: transparent; font: inherit; }
+.st-input:hover { border-color: #d0d5dd; }
+.st-input:focus { outline: none; border-color: #4f46e5; background: #fff; box-shadow: 0 0 0 3px rgba(79, 70, 229, .15); }
+.st-state { font-size: .75rem; color: #027a48; }
+.st-state.is-error { color: #b42318; }
+
+@media (max-width: 820px) {
+  .sv-table { font-size: .8125rem; min-width: 820px; }
+  .sv-table th, .sv-table td { padding: .35rem .45rem; }
+  .sv-table .c-cases { min-width: 100px; }
+}
+/* the sticky Cases column must never paint over what is outside the table */
+.sv-wrap { position: relative; isolation: isolate; overflow-y: hidden; }
+.mw-bar { position: relative; z-index: 5; }

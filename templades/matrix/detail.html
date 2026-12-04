@@ -41,7 +41,7 @@
       <header class="mw-top">
         <h2 class="section-title">{% if imported %}Reimportar desde Excel{% else %}Importar desde Excel{% endif %}</h2>
         {% if imported %}
-          <p class="ml-note">Al guardar se reemplazarán todos los casos y pasos actuales de esta matriz, incluidos los cambios hechos a mano (estatus, ID Jira, fecha, canal y comentario).</p>
+          <p class="ml-note">Al guardar se reemplazarán todos los casos y pasos actuales de esta matriz, incluidos los cambios hechos a mano (estatus, ID Jira, fecha, canal y comentario) y sus insumos.</p>
         {% else %}
           <p class="muted">Esta matriz todavía no tiene casos. El Excel no se guarda: solo se usa para leer los datos.</p>
         {% endif %}
@@ -118,15 +118,18 @@
         <h2 class="section-title">Casos de prueba</h2>
         <p class="muted">
           {{ cases_count }} caso{{ cases_count|pluralize }} · {{ steps_count }} paso{{ steps_count|pluralize }}
+          {% if has_supplies %}· {{ supplies_count }} insumo{{ supplies_count|pluralize }}{% endif %}
         </p>
       </div>
       <div id="mv-root"
            data-editable="{% if can_import %}1{% else %}0{% endif %}"
+           data-supplies-url="{% url 'matrix:supplies' project_id=project.pk pk=matrix.pk %}"
            data-update-url="{% url 'matrix:case_update' project_id=project.pk pk=matrix.pk case_pk=0 %}"></div>
       <noscript><p class="muted">Activa JavaScript para ver los casos y sus pasos.</p></noscript>
     </section>
     {{ viewer_data|json_script:"matrix-data" }}
     {{ viewer_options|json_script:"matrix-options" }}
+  {% elif not can_import %}
     <section class="card">
       <p class="muted">
         Esta matriz todavía no se ha importado.

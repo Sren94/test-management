@@ -15,9 +15,11 @@ urlpatterns = [
     path("<int:pk>/import/preview/", views.ImportPreviewView.as_view(), name="import_preview"),
     path("<int:pk>/import/save/", views.ImportSaveView.as_view(), name="import_save"),
     path("<int:pk>/import/cancel/", views.ImportCancelView.as_view(), name="import_cancel"),
+    path("<int:pk>/cases/<int:case_pk>/update/", views.CaseFieldUpdateView.as_view(), name="case_update"),
+    path("<int:pk>/supplies/", views.MatrixSuppliesView.as_view(), name="supplies"),
     path("<int:pk>/supplies/upload/", views.SuppliesUploadView.as_view(), name="supplies_upload"),
     path("<int:pk>/supplies/preview/", views.SuppliesPreviewView.as_view(), name="supplies_preview"),
     path("<int:pk>/supplies/save/", views.SuppliesSaveView.as_view(), name="supplies_save"),
     path("<int:pk>/supplies/cancel/", views.SuppliesCancelView.as_view(), name="supplies_cancel"),
-    path("<int:pk>/cases/<int:case_pk>/update/", views.CaseFieldUpdateView.as_view(), name="case_update"),
+    path("<int:pk>/supplies/group/update/", views.SupplyGroupUpdateView.as_view(), name="supply_group_update"),
 ]

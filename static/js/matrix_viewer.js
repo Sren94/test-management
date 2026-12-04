@@ -67,6 +67,12 @@
     return `${day}/${month}/${year}`;
   };
 
+  // The status select takes the color of its value (same colors as the chips).
+  function paintStatus(control, value) {
+    const kept = control.className.split(" ").filter((name) => name && !name.startsWith("mv-st-"));
+    control.className = [...kept, "mv-st-" + value].join(" ");
+  }
+
   // Saves go one after another, so a slow answer never overwrites a newer value.
   let queue = Promise.resolve();
   const enqueue = (task) => {
@@ -110,6 +116,49 @@
     );
   }
 
+  // --- supplies notice -------------------------------------------------------
+  // A prominent notice: does the case have supplies or not?
+  const SUPPLY_FIELDS = [
+    ["curp", "CURP"],
+    ["dn", "DN"],
+    ["iccid", "ICCID"],
+    ["imei", "IMEI"],
+    ["sku", "SKU"],
+    ["rfc", "RFC"],
+  ];
+
+  // A prominent notice with the supplies of the case (read only: they are edited in the
+  // Insumos tab). Green when the case has supplies, amber when it has none.
+  function suppliesBanner(supplies) {
+    const count = supplies.length;
+    const head = el(
+      "div",
+      { class: "mv-supply-head" },
+      el("span", { class: "mv-supply-icon", "aria-hidden": "true" }, count ? "✔" : "!"),
+      el("strong", {}, count ? `Insumos asignados: ${count}` : "Sin insumos"),
+      count ? null : el("span", { class: "mv-supply-text" }, "Este caso todavía no tiene insumos.")
+    );
+    const parts = [head];
+    if (count) {
+      const columns = SUPPLY_FIELDS.filter(([key]) => supplies.some((supply) => supply[key]));
+      if (columns.length) {
+        const header = el("tr", {}, columns.map(([, label]) => el("th", {}, label)));
+        const rows = supplies.map((supply) => el("tr", {}, columns.map(([key]) => el("td", {}, supply[key] || ""))));
+        parts.push(
+          el(
+            "div",
+            { class: "mv-supply-table" },
+            el("table", { class: "table" }, el("thead", {}, header), el("tbody", {}, rows))
+          )
+        );
+      } else {
+        parts.push(el("p", { class: "mv-supply-text" }, "Los insumos de este caso todavía no tienen datos."));
+      }
+    }
+    return el("div", { class: "mv-supply " + (count ? "is-ok" : "is-empty"), role: "status" }, parts);
+  }
+
+
   // --- editable fields (autosave) --------------------------------------------
   function trackingField(def, item, config, onStatus) {
     const choices = def.options ? (config.options || {})[def.options] || [] : [];
@@ -139,6 +188,7 @@
       if (def.kind === "text") control.maxLength = 100;
     }
     control.value = value;
+    if (def.name === "status") paintStatus(control, value);
 
     let confirmed = value; // last value the server accepted
     let sent = value; // last value sent
@@ -172,6 +222,7 @@
           confirmed = data.value;
           item[def.name] = data.value;
           control.classList.remove("is-invalid");
+          if (def.name === "status") paintStatus(control, data.value);
           indicator.textContent = "Guardado ✓";
           indicator.className = "mv-save is-ok";
           setTimeout(() => {
@@ -255,6 +306,7 @@
         saved ? null : listChip(item, config)
       ),
       fieldsBlock("Caso de prueba", CASE_SHORT, caseLong, item),
+      saved ? suppliesBanner(item.supplies || [], config) : null,
       saved ? trackingBlock(item, config, onStatus) : null,
       hasSheetData ? fieldsBlock("Hoja de pasos", SHEET_SHORT, SHEET_LONG, sheet) : null,
       stepsBlock(item.steps || [])
@@ -364,6 +416,7 @@
       editable: root.dataset.editable === "1" && Boolean(tokenInput) && Boolean(template),
       options: optionsNode ? JSON.parse(optionsNode.textContent) : {},
       csrf: tokenInput ? tokenInput.value : "",
+      suppliesUrl: root.dataset.suppliesUrl || "",
       updateUrl: (id) => template.replace("/cases/0/", `/cases/${id}/`),
     });
   });

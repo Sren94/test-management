@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Insumos · {{ matrix.name }} · {{ project.name }} · Test Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrix_list.css' %}">
+<link rel="stylesheet" href="{% static 'css/matrix_detail.css' %}">
+
+<main class="page">
+  {% include "projects/_tabs.html" %}
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ matrix.name }}</h1>
+      <p class="muted">
+        {{ project.name }}
+        {% if not matrix.is_active %}· <span class="status status--inactive">Archivada</span>{% endif %}
+      </p>
+    </div>
+    <div class="table__actions">
+      <a class="btn btn--secondary" href="{% url 'matrix:list' project_id=project.pk %}">← Volver</a>
+    </div>
+  </div>
+
+  {% for message in messages %}<p class="ml-message">{{ message }}</p>{% endfor %}
+
+  {% include "matrix/_tabs.html" %}
+
+  {# ===== import panel (opens with the button of the table) ===== #}
+  {% if can_import and imported %}
+    <section class="card mw" id="supplies-panel" {% if has_supplies %}hidden{% endif %}
+             data-upload-url="{% url 'matrix:supplies_upload' project_id=project.pk pk=matrix.pk %}"
+             data-preview-url="{% url 'matrix:supplies_preview' project_id=project.pk pk=matrix.pk %}"
+             data-save-url="{% url 'matrix:supplies_save' project_id=project.pk pk=matrix.pk %}"
+             data-cancel-url="{% url 'matrix:supplies_cancel' project_id=project.pk pk=matrix.pk %}"
+             data-replace="{% if has_supplies %}1{% else %}0{% endif %}">
+      {% csrf_token %}
+
+      <header class="mw-top">
+        <h2 class="section-title">{% if has_supplies %}Reimportar insumos{% else %}Importar insumos{% endif %}</h2>
+        {% if has_supplies %}
+          <p class="ml-note">Al guardar se reemplazarán todos los insumos actuales de esta matriz, incluidos los que editaste a mano.</p>
+        {% else %}
+          <p class="muted">Cada fila del Excel se relaciona con los casos por su ID (por ejemplo 1 o 1,2,3). El Excel no se guarda: solo se usa para leer los datos.</p>
+        {% endif %}
+      </header>
+
+      <ol class="mw-flow">
+        <li class="mw-step is-active" data-stage="1">
+          <span class="mw-dot">1</span>
+          <div class="mw-body">
+            <h3>Archivo</h3>
+            <p class="muted">Selecciona tu Excel de insumos (.xlsx, máximo 10 MB).</p>
+            <div class="mw-actions">
+              <input type="file" id="sp-file" class="mw-input" accept=".xlsx">
+              <button type="button" class="mw-upload" id="sp-pick">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/>
+                </svg>
+                <span id="sp-pick-label">Subir archivo Excel</span>
+              </button>
+              <span class="mw-file" id="sp-file-name" hidden></span>
+            </div>
+          </div>
+        </li>
+
+        <li class="mw-step is-locked" data-stage="2">
+          <span class="mw-dot">2</span>
+          <div class="mw-body">
+            <h3>Hoja</h3>
+            <p class="muted mw-wait">Aparecerá cuando subas el archivo.</p>
+            <div class="mw-sheets" id="sp-sheets" hidden>
+              <div class="mw-pick">
+                <label for="sp-sheet">Hoja de insumos</label>
+                <select id="sp-sheet"></select>
+                <span class="mw-auto" id="sp-sheet-hint" hidden>Detectada automáticamente</span>
+              </div>
+            </div>
+          </div>
+        </li>
+
+        <li class="mw-step is-locked" data-stage="3">
+          <span class="mw-dot">3</span>
+          <div class="mw-body">
+            <h3>Vista previa</h3>
+            <p class="muted mw-wait">Se mostrará al elegir la hoja.</p>
+            <div id="sp-result" hidden>
+              <div class="mw-summary" id="sp-summary"></div>
+              <div id="sp-notes"></div>
+              <div id="sp-preview"></div>
+            </div>
+          </div>
+        </li>
+      </ol>
+
+      <p class="mw-status" role="status"><span class="mw-spinner" id="sp-spinner" hidden></span><span id="sp-status"></span></p>
+      <p class="ml-error" id="sp-error" hidden></p>
+
+      <div class="mw-bar">
+        <button type="button" class="btn" id="sp-save" disabled>Guardar insumos</button>
+        <button type="button" class="btn btn--secondary" id="sp-cancel">Cancelar</button>
+      </div>
+    </section>
+  {% endif %}{# end: import panel #}
+
+  {# ===== supplies table ===== #}
+  {% if imported %}
+    <section class="card" id="st-card">
+      {% if can_import %}{% csrf_token %}{% endif %}
+      <div class="mv-title">
+        <div>
+          <h2 class="section-title">Insumos de la matriz</h2>
+          <p class="muted">{{ supplies_count }} insumo{{ supplies_count|pluralize }}</p>
+        </div>
+        {% if can_import %}
+          <button type="button" class="btn" id="sp-open">{% if has_supplies %}Reimportar insumos{% else %}Importar insumos{% endif %}</button>
+        {% endif %}{# end: reimport button #}
+      </div>
+
+      {% if not can_import %}
+        <p class="access-note">
+          {% if not project.is_active %}El proyecto está archivado: los insumos están en solo lectura.
+          {% elif not matrix.is_active %}La matriz está archivada: los insumos están en solo lectura.
+          {% else %}Solo puedes consultar los insumos: para importarlos o editarlos tienes que estar asignado al proyecto o ser líder del equipo.
+          {% endif %}
+        </p>
+      {% endif %}{# end: read-only note #}
+
+      <div id="st-root"
+           {% if can_import %}data-editable="1"
+           data-update-url="{% url 'matrix:supply_group_update' project_id=project.pk pk=matrix.pk %}"{% endif %}></div>
+      <noscript><p class="muted">Activa JavaScript para ver y editar los insumos.</p></noscript>
+    </section>
+    {{ supplies_data|json_script:"supplies-data" }}
+  {% else %}
+    <section class="card">
+      <p class="muted">
+        Esta matriz todavía no tiene casos. Primero impórtalos en la pestaña
+        <a href="{% url 'matrix:detail' project_id=project.pk pk=matrix.pk %}">Casos y pasos</a>
+        y después podrás importar los insumos.
+      </p>
+    </section>
+  {% endif %}{# end: supplies table #}
+</main>
+
+{% if imported %}<script src="{% static 'js/matrix_supplies_viewer.js' %}" defer></script>{% endif %}
+{% if can_import and imported %}<script src="{% static 'js/matrix_supplies.js' %}" defer></script>{% endif %}
+{% endblock %}

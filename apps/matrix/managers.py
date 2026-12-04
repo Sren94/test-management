@@ -210,14 +210,9 @@ class MatrixStepQuerySet(models.QuerySet):
 
 class MatrixStepManager(models.Manager.from_queryset(MatrixStepQuerySet)):
     pass
-class MatrixSupplyQuerySet(models.QuerySet):
-    def of_case(self, case):
-        return self.filter(case=case)
-
-    def of_matrix(self, matrix):
-        return self.filter(case__matrix=matrix)
 
 
+# --- supplies -----------------------------------------------------------------
 class MatrixSupplyQuerySet(models.QuerySet):
     def of_case(self, case):
         return self.filter(case=case)
@@ -228,6 +223,68 @@ class MatrixSupplyQuerySet(models.QuerySet):
 
 class MatrixSupplyManager(models.Manager.from_queryset(MatrixSupplyQuerySet)):
     FIELDS = ("curp", "dn", "iccid", "imei", "sku", "rfc")
+
+    def row_data(self, supply) -> dict:
+        """A supply as plain data (one row = one supply linked to one case)."""
+        case = supply.case
+        return {
+            "id": supply.pk,
+            "case_id": case.pk,
+            "number": case.number,
+            "name": clean_text(case.name),
+            **{name: getattr(supply, name) for name in self.FIELDS},
+        }
+
+    def table_data(self, matrix) -> list:
+        supplies = self.of_matrix(matrix).select_related("case").order_by("case__position", "pk")
+        return [self.row_data(supply) for supply in supplies]
+
+    def grouped(self, matrix) -> list:
+        """One record per supply: the rows with the same values are the same supply linked
+        to several cases. Returns [{"ids": [...], "case_ids": [...], "curp": ..., ...}]."""
+        groups = {}
+        supplies = self.of_matrix(matrix).select_related("case").order_by("case__position", "pk")
+        for supply in supplies:
+            values = tuple(getattr(supply, name) for name in self.FIELDS)
+            key = values if any(values) else ("#", supply.pk)  # empty ones are never merged
+            group = groups.setdefault(
+                key, {"ids": [], "case_ids": [], **dict(zip(self.FIELDS, values))}
+            )
+            group["ids"].append(supply.pk)
+            group["case_ids"].append(supply.case_id)
+        return list(groups.values())
+
+    def update_group(self, matrix, ids, field, value) -> int:
+        """Saves one field in every row of the supply (all its cases at once)."""
+        return self.of_matrix(matrix).filter(pk__in=ids).update(**{field: value})
+
+    def add_case(self, matrix, ids, case):
+        """Links the supply (ids) to another case, copying its values. Without ids it creates
+        an empty supply. Returns None when the supply was already linked to that case."""
+        base = self.of_matrix(matrix).filter(pk__in=ids).first() if ids else None
+        if base and self.of_matrix(matrix).filter(pk__in=ids, case=case).exists():
+            return None
+        values = {name: getattr(base, name) for name in self.FIELDS} if base else {}
+        return self.create(case=case, **values)
+
+    def remove_case(self, matrix, ids, case_id) -> int:
+        """Unlinks the supply from one case."""
+        deleted, _ = self.of_matrix(matrix).filter(pk__in=ids, case_id=case_id).delete()
+        return deleted
+
+    def create_for(self, case):
+        """An empty supply for the case, to be filled in by hand."""
+        return self.create(case=case)
+
+    def update_fields(self, supply, **values):
+        """Saves only the given fields of a supply (the hand-edited ones)."""
+        for name, value in values.items():
+            setattr(supply, name, value)
+        supply.save(update_fields=list(values))
+        return supply
+
+    def remove(self, supply):
+        supply.delete()
 
     def link(self, matrix, data) -> dict:
         """Matches the rows of the supplies import (apps.imports.supplies, to_dict()) with the
