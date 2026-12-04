@@ -1,7 +1,7 @@
 from django.db import models
 from django.db.models.functions import Lower
 
-from .managers import MatrixCaseManager, MatrixManager, MatrixStepManager
+from .managers import MatrixCaseManager, MatrixManager, MatrixStepManager, MatrixSupplyManager
 
 
 class Matrix(models.Model):
@@ -88,7 +88,7 @@ class MatrixCase(models.Model):
         "Estatus", max_length=20, choices=Status.choices, default=Status.NOT_EXECUTED
     )
     execution_date = models.DateField("Fecha de ejecución", null=True, blank=True)
-    supplies = models.TextField("Insumos", blank=True)
+    supplies = models.TextField("Insumos", blank=True)  # old free text; see MatrixSupply
 
     objects = MatrixCaseManager()
 
@@ -201,3 +201,34 @@ class MatrixStep(models.Model):
             for name in self.DETAIL_FIELDS
             if getattr(self, name)
         ]
+
+
+class MatrixSupply(models.Model):
+    """A supply (insumo) of a test case: the identifiers used to run it.
+
+    A case can have several supplies. All the fields are optional because each case uses
+    a different combination of them.
+    """
+
+    case = models.ForeignKey(
+        MatrixCase,
+        on_delete=models.CASCADE,
+        related_name="supply_items",  # "supplies" is already the old text field of the case
+        verbose_name="caso",
+    )
+    curp = models.CharField("CURP", max_length=30, blank=True)
+    dn = models.CharField("DN", max_length=20, blank=True)
+    iccid = models.CharField("ICCID", max_length=25, blank=True)
+    imei = models.CharField("IMEI", max_length=20, blank=True)
+    sku = models.CharField("SKU", max_length=50, blank=True)
+
+    objects = MatrixSupplyManager()
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "insumo"
+        verbose_name_plural = "insumos"
+
+    def __str__(self) -> str:
+        values = [self.curp, self.dn, self.iccid, self.imei, self.sku]
+        return " · ".join(value for value in values if value) or f"Insumo {self.pk}"

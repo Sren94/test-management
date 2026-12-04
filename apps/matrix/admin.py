@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Matrix, MatrixCase, MatrixStep
+from .models import Matrix, MatrixCase, MatrixStep, MatrixSupply
 
 
 @admin.register(Matrix)
@@ -21,3 +21,10 @@ class MatrixCaseAdmin(admin.ModelAdmin):
 class MatrixStepAdmin(admin.ModelAdmin):
     list_display = ("case", "step_id", "position")
     search_fields = ("case_number", "step_id")
+
+
+@admin.register(MatrixSupply)
+class MatrixSupplyAdmin(admin.ModelAdmin):
+    list_display = ("case", "curp", "dn", "iccid", "imei", "sku")
+    search_fields = ("curp", "dn", "iccid", "imei", "sku", "case__number")
+    raw_id_fields = ("case",)

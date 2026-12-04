@@ -198,3 +198,13 @@ class MatrixStepQuerySet(models.QuerySet):
 
 class MatrixStepManager(models.Manager.from_queryset(MatrixStepQuerySet)):
     pass
+class MatrixSupplyQuerySet(models.QuerySet):
+    def of_case(self, case):
+        return self.filter(case=case)
+
+    def of_matrix(self, matrix):
+        return self.filter(case__matrix=matrix)
+
+
+class MatrixSupplyManager(models.Manager.from_queryset(MatrixSupplyQuerySet)):
+    pass
