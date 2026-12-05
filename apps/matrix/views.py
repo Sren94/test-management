@@ -13,7 +13,7 @@ from apps.imports.forms import SheetsForm, UploadForm
 from apps.imports.supplies import detect_supply_sheets, extract_supplies
 from apps.projects.models import Project
 
-from .forms import MatrixForm, SupplySheetForm, case_field_form
+from .forms import MatrixForm, SupplySheetForm, case_field_form,EDITABLE_SUPPLY_FIELDS
 from .managers import clean_text
 from .models import Matrix, MatrixCase, MatrixSupply
 
@@ -470,7 +470,7 @@ class SupplyGroupUpdateView(SupplyEndpoint):
         matrix = self.get_matrix(active=True)
         field = request.POST.get("field", "")
         ids = parse_ids(request)
-        if field not in MatrixSupply.objects.FIELDS or not ids:
+        if field not in EDITABLE_SUPPLY_FIELDS or not ids:
             return fail("Datos inválidos.")
         value = (clean_text(request.POST.get("value", "")) or "").strip()
         max_length = MatrixSupply._meta.get_field(field).max_length

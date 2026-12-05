@@ -5,5 +5,25 @@
   "iccid": ["ICCID"],
   "imei": ["IMEI"],
   "sku": ["SKU"],
-  "rfc": ["RFC"]
+  "rfc": ["RFC"],
+  "op": [
+    "OP",
+    "Oferta Primaria",
+    "Oferta Primaria (OP)",
+    "Primary Offer",
+    "Primary Offer (OP)",
+    "Primary Offering"
+  ],
+  "os": [
+    "OS",
+    "Oferta Secundaria",
+    "Oferta Secundaria (OS)",
+    "Oferta Suplementaria",
+    "Oferta Suplementaria (OS)",
+    "Secondary Offer",
+    "Secondary Offer (OS)",
+    "Supplementary Offer",
+    "Supplementary Offer (OS)",
+    "Supplemental Offer"
+  ]
 }

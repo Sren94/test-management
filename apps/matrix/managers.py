@@ -146,6 +146,7 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
         fields that are shown. The steps-sheet fields come from the first step of the case.
         Text is cleaned here too, so matrices imported before the fix also display well."""
         sheet_keys = ("name", "summary", "preconditions", "input_data", "sisap_folio", "phase")
+        supply_keys = ("curp", "dn", "iccid", "imei", "sku", "rfc")
         data = []
         for case in self.of_matrix(matrix).with_steps().prefetch_related("supply_items"):
             steps = list(case.steps.all())
@@ -180,15 +181,7 @@ class MatrixCaseManager(models.Manager.from_queryset(MatrixCaseQuerySet)):
                         for step in steps
                     ],
                     "supplies": [
-                        {
-                            "id": supply.pk,
-                            "curp": supply.curp,
-                            "dn": supply.dn,
-                            "iccid": supply.iccid,
-                            "imei": supply.imei,
-                            "sku": supply.sku,
-                            "rfc": supply.rfc,
-                        }
+                        {"id": supply.pk, **{key: getattr(supply, key) for key in supply_keys}}
                         for supply in case.supply_items.all()
                     ],
                 }
@@ -222,7 +215,7 @@ class MatrixSupplyQuerySet(models.QuerySet):
 
 
 class MatrixSupplyManager(models.Manager.from_queryset(MatrixSupplyQuerySet)):
-    FIELDS = ("curp", "dn", "iccid", "imei", "sku", "rfc")
+    FIELDS = ("curp", "dn", "iccid", "imei", "sku", "rfc", "op", "os")
 
     def row_data(self, supply) -> dict:
         """A supply as plain data (one row = one supply linked to one case)."""

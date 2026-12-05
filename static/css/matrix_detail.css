@@ -167,3 +167,12 @@ textarea.mv-input { min-height: 4.5rem; resize: vertical; }
 /* the sticky Cases column must never paint over what is outside the table */
 .sv-wrap { position: relative; isolation: isolate; overflow-y: hidden; }
 .mw-bar { position: relative; z-index: 5; }
+/* OP / OS: long offers */
+.sv-table { min-width: 1400px; }
+.sv-table .c-op, .sv-table .c-os { min-width: 240px; }
+.sv-table .st-input { text-overflow: ellipsis; }
+
+@media (max-width: 820px) {
+  .sv-table { min-width: 1400px; }
+}
+.sv-table td.sv-ro { min-width: 240px; max-width: 360px; white-space: normal; overflow-wrap: anywhere; color: #344054; }

@@ -1,7 +1,18 @@
 (function () {
   "use strict";
 
-  var FIELDS = [["curp", "CURP"], ["dn", "DN"], ["iccid", "ICCID"], ["imei", "IMEI"], ["sku", "SKU"], ["rfc", "RFC"]];
+  // [key, header, max length, editable]
+  var FIELDS = [
+    ["curp", "CURP", 100, true],
+    ["dn", "DN", 100, true],
+    ["iccid", "ICCID", 100, true],
+    ["imei", "IMEI", 100, true],
+    ["sku", "SKU", 100, true],
+    ["rfc", "RFC", 100, true],
+    ["op", "OP", 250, false],
+    ["os", "OS", 250, false]
+  ];
+  var TITLES = { op: "Oferta primaria", os: "Oferta secundaria" };
 
   function norm(v) { return String(v == null ? "" : v).trim().replace(/\.0+$/, ""); }
   function esc(s) {
@@ -73,12 +84,16 @@
       '</div>' +
       '<div class="sv-wrap"><table class="sv-table"><thead><tr>' +
         '<th class="c-cases">Casos</th>' +
-        FIELDS.map(function (f) { return '<th class="c-' + f[0] + '">' + f[1] + '</th>'; }).join("") +
+        FIELDS.map(function (f) {
+          var title = TITLES[f[0]] ? ' title="' + TITLES[f[0]] + '"' : "";
+          return '<th class="c-' + f[0] + '"' + title + '>' + f[1] + '</th>';
+        }).join("") +
         (editable ? '<th class="sv-actions"></th>' : "") +
       '</tr></thead><tbody></tbody></table></div>';
 
     var tbody = root.querySelector("tbody");
     var count = root.querySelector(".sv-count");
+    var columns = FIELDS.length + 1 + (editable ? 1 : 0);
 
     function matches(g) {
       if (!query) return true;
@@ -98,6 +113,14 @@
       }).join("");
     }
 
+    function cell(f, v) {
+      if (editable && f[3]) {
+        return '<td><input class="st-input" data-f="' + f[0] + '" maxlength="' + f[2] +
+          '" value="' + esc(v) + '" autocomplete="off" title="' + esc(v) + '"></td>';
+      }
+      return '<td class="sv-ro">' + esc(v) + '</td>';
+    }
+
     function render() {
       var shown = 0, linked = 0;
       var html = groups.map(function (g, i) {
@@ -105,16 +128,11 @@
         if (!matches(g)) return "";
         shown++;
         return '<tr data-i="' + i + '"><td class="c-cases"><div class="sv-chips">' + chips(g) + '</div></td>' +
-          FIELDS.map(function (f) {
-            var v = g.vals[f[0]];
-            return '<td>' + (editable
-              ? '<input class="st-input" data-f="' + f[0] + '" value="' + esc(v) + '" autocomplete="off">'
-              : esc(v)) + '</td>';
-          }).join("") +
+          FIELDS.map(function (f) { return cell(f, g.vals[f[0]]); }).join("") +
           (editable ? '<td class="sv-actions"><span class="st-state"></span></td>' : "") +
           '</tr>';
       }).join("");
-      tbody.innerHTML = html || '<tr><td colspan="8" class="sv-empty">Sin insumos.</td></tr>';
+      tbody.innerHTML = html || '<tr><td colspan="' + columns + '" class="sv-empty">Sin insumos.</td></tr>';
       count.textContent = shown + " insumo" + (shown === 1 ? "" : "s") +
         " · " + linked + " vínculo" + (linked === 1 ? "" : "s") + " con casos";
     }
@@ -147,6 +165,7 @@
         var r = rowOf(input);
         var field = input.dataset.f;
         r.g.vals[field] = input.value;
+        input.title = input.value;
         var state = r.tr.querySelector(".st-state");
         clearTimeout(timers.get(input));
         timers.set(input, setTimeout(function () {

@@ -117,7 +117,6 @@
   }
 
   // --- supplies notice -------------------------------------------------------
-  // A prominent notice: does the case have supplies or not?
   const SUPPLY_FIELDS = [
     ["curp", "CURP"],
     ["dn", "DN"],
@@ -306,7 +305,7 @@
         saved ? null : listChip(item, config)
       ),
       fieldsBlock("Caso de prueba", CASE_SHORT, caseLong, item),
-      saved ? suppliesBanner(item.supplies || [], config) : null,
+      saved ? suppliesBanner(item.supplies || []) : null,
       saved ? trackingBlock(item, config, onStatus) : null,
       hasSheetData ? fieldsBlock("Hoja de pasos", SHEET_SHORT, SHEET_LONG, sheet) : null,
       stepsBlock(item.steps || [])
@@ -416,7 +415,6 @@
       editable: root.dataset.editable === "1" && Boolean(tokenInput) && Boolean(template),
       options: optionsNode ? JSON.parse(optionsNode.textContent) : {},
       csrf: tokenInput ? tokenInput.value : "",
-      suppliesUrl: root.dataset.suppliesUrl || "",
       updateUrl: (id) => template.replace("/cases/0/", `/cases/${id}/`),
     });
   });

@@ -19,8 +19,22 @@ from openpyxl.utils.exceptions import InvalidFileException
 from .excel import ExcelImportError
 
 HEADERS_PATH = Path(__file__).with_name("supplies_headers.json")
-SUPPLY_KEYS = ("curp", "dn", "iccid", "imei", "sku", "rfc")
-LABELS = {"id": "ID", "curp": "CURP", "dn": "DN", "iccid": "ICCID", "imei": "IMEI", "sku": "SKU", "rfc": "RFC"}
+SUPPLY_KEYS = ("curp", "dn", "iccid", "imei", "sku", "rfc", "op", "os")
+# These headers can repeat in the sheet (for example once per group of columns): all of their
+# columns are read and the first value that is not empty or "NA" is used.
+MULTI_KEYS = ("op", "os")
+NA_VALUES = {"na", "n a"}
+LABELS = {
+    "id": "ID",
+    "curp": "CURP",
+    "dn": "DN",
+    "iccid": "ICCID",
+    "imei": "IMEI",
+    "sku": "SKU",
+    "rfc": "RFC",
+    "op": "OP",
+    "os": "OS",
+}
 HEADER_SCAN_ROWS = 30  # the header is looked for in the first rows only
 HEADER_MAX_ROWS = 3  # how many consecutive rows a header can use
 
@@ -54,6 +68,11 @@ def cell_text(value) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
+def is_na(text) -> bool:
+    """True for "NA" / "N/A" (the sheet writes it when there is no value)."""
+    return normalize(text) in NA_VALUES
+
+
 def normalize_id(text) -> str:
     """"1", "1.0" and " 1 " are the same ID. Also used to match IDs with the cases."""
     text = str(text).strip()
@@ -78,26 +97,31 @@ def split_ids(text) -> list:
 
 
 def find_header(rows):
-    """(index of the last header row, {key: column index}, {key: header text}) or None.
+    """(index of the last header row, {key: column}, {key: header text}, {key: [columns]}) or None.
 
     The header uses 1 to 3 consecutive rows of the first rows. It needs the ID column and
     at least one supply column. When a header appears twice (for example two IMEI columns)
-    the leftmost one is used. With the same result, the shortest header wins.
+    the leftmost one is the column of the key; the last dict has every column of each key
+    (used for the headers in MULTI_KEYS). With the same result, the shortest header wins.
     """
     lookup = header_lookup()
     limit = min(len(rows), HEADER_SCAN_ROWS)
     best = None
     for size in range(1, HEADER_MAX_ROWS + 1):
         for start in range(limit - size + 1):
-            columns, labels = {}, {}
+            found = {}
             for row in rows[start:start + size]:
                 for column, value in enumerate(row):
                     key = lookup.get(normalize(value)) if value is not None else None
-                    if key and (key not in columns or column < columns[key]):
-                        columns[key] = column
-                        labels[key] = cell_text(value)
+                    if key:
+                        found.setdefault(key, []).append((column, cell_text(value)))
+            columns, labels, every = {}, {}, {}
+            for key, candidates in found.items():
+                candidates.sort(key=lambda item: item[0])
+                columns[key], labels[key] = candidates[0]
+                every[key] = sorted({column for column, _ in candidates})
             if "id" in columns and len(columns) > 1 and (best is None or len(columns) > len(best[1])):
-                best = (start + size - 1, columns, labels)
+                best = (start + size - 1, columns, labels, every)
     return best
 
 
@@ -155,7 +179,7 @@ def detect_supply_sheets(path) -> SupplySheets:
 class SupplyRow:
     row: int  # row number in the Excel
     ids: list
-    values: dict  # curp, dn, iccid, imei, sku, rfc (only the columns the sheet has)
+    values: dict  # curp, dn, iccid, imei, sku, rfc, op, os (only the columns the sheet has)
 
     def to_dict(self) -> dict:
         return {"row": self.row, "ids": self.ids, "values": self.values}
@@ -206,13 +230,22 @@ def extract_supplies(path, sheet_name) -> SuppliesResult:
     if not found:
         raise ExcelImportError(
             f"No se encontraron los encabezados en la hoja «{sheet_name}». Se necesita una columna "
-            "de ID (por ejemplo ID_Matriz_UAT) y al menos una de: CURP, DN, ICCID, IMEI, SKU, RFC."
+            "de ID (por ejemplo ID_Matriz_UAT) y al menos una de: CURP, DN, ICCID, IMEI, SKU, RFC, OP, OS."
         )
-    header_index, columns, labels = found
+    header_index, columns, labels, every = found
     result = SuppliesResult(sheet=sheet_name, header_row=header_index + 1, columns=labels)
 
     def value_at(row, column):
         return cell_text(row[column]) if column < len(row) else ""
+
+    def first_value(row, key):
+        """First value that is not empty or "NA" among all the columns of the key. If they
+        are all "NA", it is "NA"; if they are all empty, it is empty."""
+        values = [value_at(row, column) for column in every[key]]
+        for value in values:
+            if value and not is_na(value):
+                return value
+        return next((value for value in values if value), "")
 
     id_column = columns["id"]
     supply_columns = {key: column for key, column in columns.items() if key != "id"}
@@ -220,8 +253,11 @@ def extract_supplies(path, sheet_name) -> SuppliesResult:
     for index in range(header_index + 1, len(grid)):
         row = grid[index]
         id_text = value_at(row, id_column)
-        values = {key: value_at(row, column) for key, column in supply_columns.items()}
-        if not any(values.values()):
+        values = {
+            key: first_value(row, key) if key in MULTI_KEYS else value_at(row, column)
+            for key, column in supply_columns.items()
+        }
+        if not any(value and not is_na(value) for value in values.values()):
             continue  # nothing to import in this row
         if is_header_row(id_text, values):
             continue  # a leftover row of a merged header
