@@ -12,6 +12,7 @@
     ["sku", "SKU", 100, true],
     ["rfc", "RFC", 100, true]
   ];
+  var SEARCH_FIELDS = ["dn", "iccid"]; // the search looks only here and in the case number
   var TITLES = { op: "Oferta primaria", os: "Oferta secundaria" };
   var MAX_AREA = 140; // px: a taller value scrolls inside its box
   var SAVE_DELAY = 300; // ms after the last key
@@ -41,6 +42,14 @@
   function autosize(area) {
     area.style.height = "auto";
     area.style.height = Math.min(area.scrollHeight + 2, MAX_AREA) + "px";
+  }
+
+  // True when the whole value, or one of the values inside it, is exactly the query.
+  function sameValue(value, q) {
+    var text = norm(value).toLowerCase();
+    if (!text) return false;
+    if (text === q) return true;
+    return text.split(/[\s,;|]+/).some(function (part) { return part === q; });
   }
 
   function mount(root, cfg) {
@@ -87,7 +96,7 @@
 
     root.innerHTML =
       '<div class="sv-bar">' +
-        '<input type="search" class="sv-search" placeholder="Buscar por valor o # de caso">' +
+        '<input type="search" class="sv-search" placeholder="Buscar por DN, ICCID o número de caso">' +
         '<span class="sv-count"></span>' +
       '</div>' +
       '<div class="sv-wrap"><table class="sv-table"><thead><tr>' +
@@ -102,15 +111,16 @@
     var count = root.querySelector(".sv-count");
     var columns = FIELDS.length + 1;
 
+    // Exact search: the whole DN, the whole ICCID or the case number (with or without "#").
     function matches(g) {
       if (!query) return true;
-      var q = query.toLowerCase();
-      var inVals = FIELDS.some(function (f) { return g.vals[f[0]].toLowerCase().indexOf(q) !== -1; });
-      var num = q.replace(/^#/, "");
-      var inCases = g.case_ids.some(function (id) {
-        return byId[id] && norm(byId[id].number).toLowerCase() === num;
+      var q = query.toLowerCase().replace(/^#/, "").trim();
+      if (!q) return true;
+      var inValues = SEARCH_FIELDS.some(function (key) { return sameValue(g.vals[key], q); });
+      if (inValues) return true;
+      return g.case_ids.some(function (id) {
+        return byId[id] && norm(byId[id].number).toLowerCase() === q;
       });
-      return inVals || inCases;
     }
 
     function chips(g) {
