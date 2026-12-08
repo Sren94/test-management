@@ -116,7 +116,7 @@
     );
   }
 
-  // --- supplies notice -------------------------------------------------------
+  // --- supplies --------------------------------------------------------------
   const SUPPLY_FIELDS = [
     ["curp", "CURP"],
     ["dn", "DN"],
@@ -126,37 +126,90 @@
     ["rfc", "RFC"],
   ];
 
-  // A prominent notice with the supplies of the case (read only: they are edited in the
-  // Insumos tab). Green when the case has supplies, amber when it has none.
-  function suppliesBanner(supplies) {
-    const count = supplies.length;
-    const head = el(
-      "div",
-      { class: "mv-supply-head" },
-      el("span", { class: "mv-supply-icon", "aria-hidden": "true" }, count ? "✔" : "!"),
-      el("strong", {}, count ? `Insumos asignados: ${count}` : "Sin insumos"),
-      count ? null : el("span", { class: "mv-supply-text" }, "Este caso todavía no tiene insumos.")
-    );
-    const parts = [head];
-    if (count) {
-      const columns = SUPPLY_FIELDS.filter(([key]) => supplies.some((supply) => supply[key]));
-      if (columns.length) {
-        const header = el("tr", {}, columns.map(([, label]) => el("th", {}, label)));
-        const rows = supplies.map((supply) => el("tr", {}, columns.map(([key]) => el("td", {}, supply[key] || ""))));
-        parts.push(
-          el(
-            "div",
-            { class: "mv-supply-table" },
-            el("table", { class: "table" }, el("thead", {}, header), el("tbody", {}, rows))
-          )
-        );
-      } else {
-        parts.push(el("p", { class: "mv-supply-text" }, "Los insumos de este caso todavía no tienen datos."));
-      }
+  // The supplies of the case (read only: they are edited in the Insumos tab).
+  function suppliesBlock(supplies) {
+    const parts = [el("h4", {}, "Insumo")];
+    const columns = SUPPLY_FIELDS.filter(([key]) => supplies.some((supply) => supply[key]));
+    if (!supplies.length) {
+      parts.push(el("p", { class: "muted" }, "Este caso todavía no tiene insumos."));
+    } else if (!columns.length) {
+      parts.push(el("p", { class: "muted" }, "Los insumos de este caso todavía no tienen datos."));
+    } else {
+      const header = el("tr", {}, columns.map(([, label]) => el("th", {}, label)));
+      const rows = supplies.map((supply) => el("tr", {}, columns.map(([key]) => el("td", {}, supply[key] || ""))));
+      parts.push(
+        el("div", { class: "mv-supply-table" }, el("table", { class: "table" }, el("thead", {}, header), el("tbody", {}, rows)))
+      );
     }
-    return el("div", { class: "mv-supply " + (count ? "is-ok" : "is-empty"), role: "status" }, parts);
+    return el("section", { class: "mv-block" }, parts);
   }
 
+  // --- copy case -------------------------------------------------------------
+  // Fields copied from each supply, in this order; the empty ones are left out.
+  const SUPPLY_COPY = [
+    ["dn", "DN"],
+    ["iccid", "ICCID"],
+    ["curp", "CURP"],
+    ["rfc", "RFC"],
+  ];
+
+  function caseText(item) {
+    const lines = [
+      `Caso ${item.number || "s/n"}:`,
+      item.name || "",
+      "",
+      `Escenario: ${item.scenario || ""}`,
+      "",
+      "Resultado esperado:",
+      item.expected_result || "",
+    ];
+    const blocks = (item.supplies || [])
+      .map((supply) => SUPPLY_COPY.filter(([key]) => supply[key]).map(([key, label]) => `${label}: ${supply[key]}`))
+      .filter((block) => block.length);
+    if (blocks.length) {
+      lines.push("", "Insumos");
+      blocks.forEach((block, index) => {
+        if (index) lines.push("");
+        lines.push(...block);
+      });
+    }
+    return lines.join("\n");
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    // Fallback for pages without HTTPS.
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.append(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    area.remove();
+    if (!copied) throw new Error("No se pudo copiar");
+  }
+
+  function copyButton(item) {
+    const button = el("button", { type: "button", class: "btn btn--secondary mv-copy" }, "Copiar caso");
+    let timer = null;
+    button.addEventListener("click", async () => {
+      clearTimeout(timer);
+      try {
+        await copyText(caseText(item));
+        button.textContent = "Copiado ✓";
+      } catch (error) {
+        button.textContent = "No se pudo copiar";
+      }
+      timer = setTimeout(() => {
+        button.textContent = "Copiar caso";
+      }, 2000);
+    });
+    return button;
+  }
 
   // --- editable fields (autosave) --------------------------------------------
   function trackingField(def, item, config, onStatus) {
@@ -302,10 +355,11 @@
         { class: "mv-head" },
         el("span", { class: "mv-number" }, item.number ? `NO. ${item.number}` : "Sin NO."),
         el("h3", {}, item.name || "(sin nombre)"),
-        saved ? null : listChip(item, config)
+        saved ? null : listChip(item, config),
+        copyButton(item)
       ),
       fieldsBlock("Caso de prueba", CASE_SHORT, caseLong, item),
-      saved ? suppliesBanner(item.supplies || []) : null,
+      saved ? suppliesBlock(item.supplies || []) : null,
       saved ? trackingBlock(item, config, onStatus) : null,
       hasSheetData ? fieldsBlock("Hoja de pasos", SHEET_SHORT, SHEET_LONG, sheet) : null,
       stepsBlock(item.steps || [])

@@ -1,0 +1,56 @@
+/* ===== import panel (cases and supplies) ===== */
+.mw { padding: 1.25rem 1.5rem; border-radius: 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px rgba(16, 24, 40, .06); }
+.mw-top .section-title { margin-top: 0; }
+
+.mw-flow { list-style: none; margin: 1.25rem 0 0; padding: 0; }
+.mw-step { position: relative; display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 1rem; padding-bottom: 1.5rem; }
+.mw-step:not(:last-child)::before { content: ""; position: absolute; left: 1.0625rem; top: 2.5rem; bottom: .25rem; width: 2px; background: var(--color-border, #e5e7eb); }
+.mw-step.is-done:not(:last-child)::before { background: #16a34a; }
+
+.mw-dot { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: #e5e7eb; color: #6b7280; font-weight: 700; transition: background .2s, box-shadow .2s; }
+.mw-step.is-active .mw-dot { background: var(--color-primary, #0057b8); color: #fff; box-shadow: 0 0 0 4px rgba(0, 87, 184, .15); }
+.mw-step.is-done .mw-dot { background: #16a34a; color: #fff; }
+
+.mw-body { min-width: 0; }
+.mw-body h3 { margin: .45rem 0 .15rem; font-size: 1rem; }
+.mw-step.is-locked .mw-body { opacity: .55; }
+.mw-wait { display: none; margin: 0; }
+.mw-step.is-locked .mw-wait { display: block; }
+
+.mw-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-top: .75rem; }
+.mw-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+
+.mw-upload { display: inline-flex; align-items: center; gap: .5rem; padding: .65rem 1.1rem; border: 1px solid transparent; border-radius: 10px; background: var(--color-primary, #0057b8); color: #fff; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(16, 24, 40, .1); transition: filter .15s, background .15s; }
+.mw-upload:hover { filter: brightness(.94); }
+.mw-upload:disabled { opacity: .6; cursor: progress; }
+.mw-upload.is-secondary { background: #fff; color: var(--color-primary, #0057b8); border-color: var(--color-border, #d1d5db); }
+
+.mw-file { display: inline-flex; align-items: center; padding: .3rem .8rem; border-radius: 999px; background: #f3f4f6; font-size: .9rem; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
+
+.mw-sheets { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: .75rem; }
+.mw-pick { display: flex; flex-direction: column; gap: .35rem; padding: .9rem 1rem; border: 1px solid var(--color-border, #e5e7eb); border-radius: 12px; background: #f9fafb; }
+.mw-pick label { font-weight: 600; }
+.mw-pick select { width: 100%; box-sizing: border-box; padding: .5rem .6rem; border: 1px solid var(--color-border, #d1d5db); border-radius: 8px; background: #fff; font: inherit; }
+.mw-auto { align-self: flex-start; padding: .05rem .55rem; border-radius: 999px; background: #dcfce7; color: #166534; font-size: .75rem; font-weight: 600; }
+
+.mw-status { display: flex; align-items: center; min-height: 1.4rem; margin: .25rem 0 .5rem; color: var(--color-muted, #6b7280); }
+.mw-spinner { display: inline-block; width: 1rem; height: 1rem; margin-right: .5rem; border: 2px solid #d1d5db; border-top-color: var(--color-primary, #0057b8); border-radius: 50%; animation: mw-spin .7s linear infinite; }
+@keyframes mw-spin { to { transform: rotate(360deg); } }
+
+.mw-summary { display: flex; gap: .6rem; flex-wrap: wrap; margin: .75rem 0 1rem; }
+.mw-chip { flex: 1; min-width: 110px; padding: .6rem .8rem; border: 1px solid var(--color-border, #e5e7eb); border-radius: 12px; background: #fff; text-align: center; }
+.mw-chip strong { display: block; font-size: 1.5rem; line-height: 1.2; }
+.mw-chip span { color: var(--color-muted, #6b7280); font-size: .82rem; }
+.mw-chip.is-alert { border-color: #f59e0b; background: #fffbeb; }
+
+.mw-note { margin: .5rem 0; padding: .55rem .9rem; border: 1px solid var(--color-border, #e5e7eb); border-radius: 10px; }
+.mw-note summary { cursor: pointer; font-weight: 600; }
+.mw-note.is-warn { border-color: #f59e0b; background: #fffbeb; }
+.mw-note ul { margin: .5rem 0 0; padding-left: 1.2rem; }
+
+/* the buttons stay at the bottom and above anything inside the preview */
+.mw-bar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: .5rem; padding: .85rem 0 0; margin-top: .5rem; background: var(--color-surface, #fff); border-top: 1px solid var(--color-border, #e5e7eb); }
+
+@media (max-width: 820px) {
+  .mw { padding: 1rem; }
+}

@@ -176,3 +176,94 @@ textarea.mv-input { min-height: 4.5rem; resize: vertical; }
   .sv-table { min-width: 1400px; }
 }
 .sv-table td.sv-ro { min-width: 240px; max-width: 360px; white-space: normal; overflow-wrap: anywhere; color: #344054; }
+
+/* ===== supplies: multi-line values and scrolling ===== */
+.sv-wrap { overflow: auto; max-height: 70vh; }
+.sv-table td { vertical-align: top; }
+
+/* header and Cases column stay in view while the panel scrolls */
+.sv-table thead th { position: sticky; top: 0; z-index: 3; background: #f9fafb; }
+.sv-table thead th.c-cases { left: 0; z-index: 5; }
+
+/* editable value: a text area that grows up to 140px and then scrolls */
+.st-area {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  max-height: 140px;
+  overflow: auto;
+  resize: vertical;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+/* read-only value (OP, OS and the import preview): same look, with its own scroll */
+.sv-table td.sv-ro { white-space: normal; }
+.sv-box {
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  padding: .35rem .5rem;
+}
+
+/* "Casos y pasos": the supplies box of the case also keeps the line breaks */
+.mv-supply-table { max-height: 260px; overflow: auto; }
+.mv-supply-table td { white-space: pre-wrap; vertical-align: top; }
+/* ===== supplies: fixed text areas, visible borders, wider columns ===== */
+.sv-wrap { border: 1px solid #c4cad4; }
+
+/* grid: a line between every row and every column */
+.sv-table th,
+.sv-table td { border-right: 1px solid #c4cad4; border-bottom: 1px solid #c4cad4; }
+.sv-table th:last-child,
+.sv-table td:last-child { border-right: 0; }
+.sv-table tbody tr:last-child td { border-bottom: 0; }
+.sv-table thead th { border-bottom: 2px solid #c4cad4; }
+
+/* values: a visible box, not resizable (it still scrolls when the text is long) */
+.st-area {
+  resize: none;
+  border: 1px solid #c4cad4;
+  border-radius: 6px;
+  background: #fff;
+}
+.st-area:hover { border-color: #98a2b3; }
+.st-area:focus { border-color: #4f46e5; }
+.sv-box { border: 1px solid #e4e7ec; border-radius: 6px; background: #f9fafb; }
+
+/* wide enough for a 19-digit ICCID on one line */
+.sv-table { min-width: 1800px; }
+.sv-table .c-curp { min-width: 220px; }
+.sv-table .c-dn { min-width: 150px; }
+.sv-table .c-iccid { min-width: 220px; }
+.sv-table .c-imei { min-width: 180px; }
+.sv-table .c-sku { min-width: 150px; }
+.sv-table .c-rfc { min-width: 160px; }
+
+@media (max-width: 820px) {
+  .sv-table { min-width: 1800px; }
+}
+/* ===== supplies: clean cells (no visible boxes) ===== */
+.st-area {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 4px;
+  padding: .35rem .4rem;
+}
+.st-area:hover { border-color: #d0d5dd; background: #fff; }
+.st-area:focus { border-color: #4f46e5; background: #fff; box-shadow: 0 0 0 2px rgba(79, 70, 229, .15); }
+
+.sv-box {
+  border: 0;
+  background: transparent;
+  padding: .35rem .4rem;
+}
+/* ===== supplies: no status column; failed saves are marked in red ===== */
+.sv-table { min-width: 1700px; }
+@media (max-width: 820px) {
+  .sv-table { min-width: 1700px; }
+}
+.st-area.is-invalid { border-color: #b42318; background: #fef3f2; }

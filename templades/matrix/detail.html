@@ -4,7 +4,8 @@
 
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/matrix_list.css' %}">
-<link rel="stylesheet" href="{% static 'css/matrix_detail.css' %}">
+<link rel="stylesheet" href="{% static 'css/matrix_viewer.css' %}">
+<link rel="stylesheet" href="{% static 'css/matrix_import.css' %}">
 
 <main class="page">
   {% include "projects/_tabs.html" %}
@@ -116,10 +117,6 @@
       {% if can_import %}{% csrf_token %}{% endif %}
       <div class="mv-title">
         <h2 class="section-title">Casos de prueba</h2>
-        <p class="muted">
-          {{ cases_count }} caso{{ cases_count|pluralize }} · {{ steps_count }} paso{{ steps_count|pluralize }}
-          {% if has_supplies %}· {{ supplies_count }} insumo{{ supplies_count|pluralize }}{% endif %}
-        </p>
       </div>
       <div id="mv-root"
            data-editable="{% if can_import %}1{% else %}0{% endif %}"

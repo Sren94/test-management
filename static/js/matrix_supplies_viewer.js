@@ -3,16 +3,18 @@
 
   // [key, header, max length, editable]
   var FIELDS = [
+    ["op", "OP", 250, false],
+    ["os", "OS", 250, false],
     ["curp", "CURP", 100, true],
     ["dn", "DN", 100, true],
     ["iccid", "ICCID", 100, true],
     ["imei", "IMEI", 100, true],
     ["sku", "SKU", 100, true],
-    ["rfc", "RFC", 100, true],
-    ["op", "OP", 250, false],
-    ["os", "OS", 250, false]
+    ["rfc", "RFC", 100, true]
   ];
   var TITLES = { op: "Oferta primaria", os: "Oferta secundaria" };
+  var MAX_AREA = 140; // px: a taller value scrolls inside its box
+  var SAVE_DELAY = 300; // ms after the last key
 
   function norm(v) { return String(v == null ? "" : v).trim().replace(/\.0+$/, ""); }
   function esc(s) {
@@ -33,6 +35,12 @@
     }).then(function (r) {
       return r.json().catch(function () { return { error: "Respuesta inválida." }; });
     });
+  }
+
+  // The box grows with its text up to MAX_AREA; after that it scrolls.
+  function autosize(area) {
+    area.style.height = "auto";
+    area.style.height = Math.min(area.scrollHeight + 2, MAX_AREA) + "px";
   }
 
   function mount(root, cfg) {
@@ -88,12 +96,11 @@
           var title = TITLES[f[0]] ? ' title="' + TITLES[f[0]] + '"' : "";
           return '<th class="c-' + f[0] + '"' + title + '>' + f[1] + '</th>';
         }).join("") +
-        (editable ? '<th class="sv-actions"></th>' : "") +
       '</tr></thead><tbody></tbody></table></div>';
 
     var tbody = root.querySelector("tbody");
     var count = root.querySelector(".sv-count");
-    var columns = FIELDS.length + 1 + (editable ? 1 : 0);
+    var columns = FIELDS.length + 1;
 
     function matches(g) {
       if (!query) return true;
@@ -115,10 +122,11 @@
 
     function cell(f, v) {
       if (editable && f[3]) {
-        return '<td><input class="st-input" data-f="' + f[0] + '" maxlength="' + f[2] +
-          '" value="' + esc(v) + '" autocomplete="off" title="' + esc(v) + '"></td>';
+        // the first line break after <textarea> is dropped by the browser, so one is added
+        return '<td><textarea class="st-input st-area" data-f="' + f[0] + '" maxlength="' + f[2] +
+          '" rows="1" autocomplete="off" spellcheck="false">\n' + esc(v) + '</textarea></td>';
       }
-      return '<td class="sv-ro">' + esc(v) + '</td>';
+      return '<td class="sv-ro"><div class="sv-box">' + esc(v) + '</div></td>';
     }
 
     function render() {
@@ -129,64 +137,64 @@
         shown++;
         return '<tr data-i="' + i + '"><td class="c-cases"><div class="sv-chips">' + chips(g) + '</div></td>' +
           FIELDS.map(function (f) { return cell(f, g.vals[f[0]]); }).join("") +
-          (editable ? '<td class="sv-actions"><span class="st-state"></span></td>' : "") +
           '</tr>';
       }).join("");
       tbody.innerHTML = html || '<tr><td colspan="' + columns + '" class="sv-empty">Sin insumos.</td></tr>';
+      tbody.querySelectorAll("textarea").forEach(autosize);
       count.textContent = shown + " insumo" + (shown === 1 ? "" : "s") +
         " · " + linked + " vínculo" + (linked === 1 ? "" : "s") + " con casos";
     }
 
-    function setState(el, text, isError) {
-      if (!el) return;
-      el.textContent = text;
-      el.classList.toggle("is-error", !!isError);
-    }
-
-    function save(g, field, value, el) {
+    // Nothing is shown when a save works; a failed one marks the cell in red.
+    function save(g, field, value, area) {
       if (!g.ids.length) return;
-      setState(el, "Guardando…");
       chain = chain.then(function () {
         return post(cfg.updateUrl, { ids: g.ids.join(","), field: field, value: value });
       }).then(function (r) {
-        setState(el, r.ok ? "Guardado ✓" : (r.error || "Error"), !r.ok);
-      }).catch(function () { setState(el, "Error de red", true); });
+        area.classList.toggle("is-invalid", !r.ok);
+        area.title = r.ok ? "" : (r.error || "No se pudo guardar.");
+      }).catch(function () {
+        area.classList.add("is-invalid");
+        area.title = "Error de red: no se guardó.";
+      });
     }
 
-    function rowOf(el) {
+    function groupOf(el) {
       var tr = el.closest("tr[data-i]");
-      return tr ? { tr: tr, g: groups[+tr.dataset.i] } : null;
+      return tr ? groups[+tr.dataset.i] : null;
     }
 
     if (editable) {
       tbody.addEventListener("input", function (e) {
-        var input = e.target.closest("input[data-f]");
-        if (!input) return;
-        var r = rowOf(input);
-        var field = input.dataset.f;
-        r.g.vals[field] = input.value;
-        input.title = input.value;
-        var state = r.tr.querySelector(".st-state");
-        clearTimeout(timers.get(input));
-        timers.set(input, setTimeout(function () {
-          timers.delete(input);
-          save(r.g, field, input.value, state);
-        }, 700));
+        var area = e.target.closest("textarea[data-f]");
+        if (!area) return;
+        autosize(area);
+        var g = groupOf(area);
+        var field = area.dataset.f;
+        g.vals[field] = area.value;
+        clearTimeout(timers.get(area));
+        timers.set(area, setTimeout(function () {
+          timers.delete(area);
+          save(g, field, area.value, area);
+        }, SAVE_DELAY));
       });
 
       tbody.addEventListener("focusout", function (e) {
-        var input = e.target.closest && e.target.closest("input[data-f]");
-        if (!input || !timers.has(input)) return;
-        clearTimeout(timers.get(input));
-        timers.delete(input);
-        var r = rowOf(input);
-        save(r.g, input.dataset.f, input.value, r.tr.querySelector(".st-state"));
+        var area = e.target.closest && e.target.closest("textarea[data-f]");
+        if (!area || !timers.has(area)) return;
+        clearTimeout(timers.get(area));
+        timers.delete(area);
+        save(groupOf(area), area.dataset.f, area.value, area);
       });
     }
 
     root.querySelector(".sv-search").addEventListener("input", function (e) {
       query = e.target.value.trim();
       render();
+    });
+
+    window.addEventListener("resize", function () {
+      tbody.querySelectorAll("textarea").forEach(autosize);
     });
 
     render();
