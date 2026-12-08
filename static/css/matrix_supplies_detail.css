@@ -1,0 +1,80 @@
+/* ===== supplies "a detalle": blocks of cases that share the same supplies ===== */
+.sd-card { min-width: 0; max-width: 100%; font-size: .875rem; }
+
+.sd-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem; }
+.sd-search { flex: 1 1 240px; min-width: 0; padding: .5rem .75rem; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; }
+.sd-count { font-size: .75rem; color: #98a2b3; }
+
+.sd-list { display: flex; flex-direction: column; gap: 1rem; }
+.sd-empty { margin: 1rem 0; text-align: center; color: #98a2b3; }
+
+/* one block: the cases on the left, the shared supplies on the right (full height) */
+.sd-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 460px);
+  align-items: stretch;
+  border: 1px solid #c4cad4;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+
+/* ----- cases ----- */
+.sd-cases { min-width: 0; }
+.sd-case { padding: .9rem 1rem; border-left: 3px solid transparent; }
+.sd-case + .sd-case { border-top: 1px solid #e4e7ec; }
+.sd-case.is-hit { background: #eef4ff; border-left-color: #4f46e5; }
+
+.sd-case-head { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.sd-no { padding: .05rem .5rem; border-radius: 999px; background: #eef4ff; color: #3538cd; font-size: .75rem; font-weight: 600; }
+.sd-name { min-width: 0; font-weight: 500; color: #344054; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.sd-label { display: block; margin: 0 0 .15rem; font-size: .75rem; font-weight: 400; color: #98a2b3; }
+.sd-scenario { margin: 0; font-weight: 400; color: #475467; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.sd-muted { color: #98a2b3; }
+
+/* ----- supplies (one zone for the whole block) ----- */
+.sd-supplies { display: flex; flex-direction: column; gap: .75rem; padding: .9rem 1rem; border-left: 1px solid #c4cad4; background: #f9fafb; min-width: 0; }
+.sd-none { margin: auto 0; text-align: center; color: #98a2b3; }
+
+.sd-supply { display: flex; flex-direction: column; gap: .6rem; padding: .75rem; border: 1px solid #d0d5dd; border-radius: 10px; background: #fff; }
+.sd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+
+.sd-field { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+.sd-value { font-weight: 400; color: #475467; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+
+/* editable value: it grows with its text, so it never needs a scroll */
+.sd-area {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: .3rem .5rem;
+  overflow: hidden;
+  resize: none;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #344054;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sd-area:hover { border-color: #98a2b3; }
+.sd-area:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79, 70, 229, .15); }
+.sd-area.is-invalid { border-color: #b42318; background: #fef3f2; } /* a failed save */
+
+/* ----- responsive ----- */
+@media (max-width: 900px) {
+  .sd-block { grid-template-columns: minmax(0, 1fr); }
+  .sd-supplies { border-left: 0; border-top: 1px solid #c4cad4; }
+}
+
+@media (max-width: 560px) {
+  .sd-case, .sd-supplies { padding: .75rem; }
+  .sd-grid { grid-template-columns: minmax(0, 1fr); }
+  .sd-search { flex-basis: 100%; }
+}

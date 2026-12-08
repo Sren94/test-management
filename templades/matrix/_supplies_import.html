@@ -1,0 +1,78 @@
+{# ===== import panel of the supplies (used by the table and by the detail page) ===== #}
+{# needs: project, matrix, can_import, imported, has_supplies #}
+{% if can_import and imported %}
+  <section class="card mw" id="supplies-panel" {% if has_supplies %}hidden{% endif %}
+           data-upload-url="{% url 'matrix:supplies_upload' project_id=project.pk pk=matrix.pk %}"
+           data-preview-url="{% url 'matrix:supplies_preview' project_id=project.pk pk=matrix.pk %}"
+           data-save-url="{% url 'matrix:supplies_save' project_id=project.pk pk=matrix.pk %}"
+           data-cancel-url="{% url 'matrix:supplies_cancel' project_id=project.pk pk=matrix.pk %}"
+           data-replace="{% if has_supplies %}1{% else %}0{% endif %}">
+    {% csrf_token %}
+
+    <header class="mw-top">
+      <h2 class="section-title">{% if has_supplies %}Reimportar insumos{% else %}Importar insumos{% endif %}</h2>
+      {% if has_supplies %}
+        <p class="ml-note">Al guardar se reemplazarán todos los insumos actuales de esta matriz, incluidos los que editaste a mano.</p>
+      {% else %}
+        <p class="muted">Cada fila del Excel se relaciona con los casos por su ID (por ejemplo 1 o 1,2,3). El Excel no se guarda: solo se usa para leer los datos.</p>
+      {% endif %}
+    </header>
+
+    <ol class="mw-flow">
+      <li class="mw-step is-active" data-stage="1">
+        <span class="mw-dot">1</span>
+        <div class="mw-body">
+          <h3>Archivo</h3>
+          <p class="muted">Selecciona tu Excel de insumos (.xlsx, máximo 10 MB).</p>
+          <div class="mw-actions">
+            <input type="file" id="sp-file" class="mw-input" accept=".xlsx">
+            <button type="button" class="mw-upload" id="sp-pick">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/>
+              </svg>
+              <span id="sp-pick-label">Subir archivo Excel</span>
+            </button>
+            <span class="mw-file" id="sp-file-name" hidden></span>
+          </div>
+        </div>
+      </li>
+
+      <li class="mw-step is-locked" data-stage="2">
+        <span class="mw-dot">2</span>
+        <div class="mw-body">
+          <h3>Hoja</h3>
+          <p class="muted mw-wait">Aparecerá cuando subas el archivo.</p>
+          <div class="mw-sheets" id="sp-sheets" hidden>
+            <div class="mw-pick">
+              <label for="sp-sheet">Hoja de insumos</label>
+              <select id="sp-sheet"></select>
+              <span class="mw-auto" id="sp-sheet-hint" hidden>Detectada automáticamente</span>
+            </div>
+          </div>
+        </div>
+      </li>
+
+      <li class="mw-step is-locked" data-stage="3">
+        <span class="mw-dot">3</span>
+        <div class="mw-body">
+          <h3>Vista previa</h3>
+          <p class="muted mw-wait">Se mostrará al elegir la hoja.</p>
+          <div id="sp-result" hidden>
+            <div class="mw-summary" id="sp-summary"></div>
+            <div id="sp-notes"></div>
+            <div id="sp-preview"></div>
+          </div>
+        </div>
+      </li>
+    </ol>
+
+    <p class="mw-status" role="status"><span class="mw-spinner" id="sp-spinner" hidden></span><span id="sp-status"></span></p>
+    <p class="ml-error" id="sp-error" hidden></p>
+
+    <div class="mw-bar">
+      <button type="button" class="btn" id="sp-save" disabled>Guardar insumos</button>
+      <button type="button" class="btn btn--secondary" id="sp-cancel">Cancelar</button>
+    </div>
+  </section>
+{% endif %}

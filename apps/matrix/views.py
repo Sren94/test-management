@@ -13,7 +13,7 @@ from apps.imports.forms import SheetsForm, UploadForm
 from apps.imports.supplies import detect_supply_sheets, extract_supplies
 from apps.projects.models import Project
 
-from .forms import MatrixForm, SupplySheetForm, case_field_form,EDITABLE_SUPPLY_FIELDS
+from .forms import EDITABLE_SUPPLY_FIELDS, MatrixForm, SupplySheetForm, case_field_form
 from .managers import clean_text
 from .models import Matrix, MatrixCase, MatrixSupply
 
@@ -351,6 +351,40 @@ class MatrixSuppliesView(MatrixAccessMixin, TemplateView):
             },
             supplies_count=supplies_count,
             has_supplies=supplies_count > 0,
+        )
+        return context
+
+
+# --- supplies in detail ("Ver a detalle"): its own page, apart from the table ---
+class MatrixSuppliesDetailView(MatrixAccessMixin, TemplateView):
+    """Every case with its name, scenario and supplies; the cases that share the same supplies
+    are grouped by the page's JS. Same permissions as the supplies table: who can see the
+    project sees it, and only who can manage it (active project and matrix) edits."""
+
+    template_name = "matrix/supplies_detail.html"
+    require_manage = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        matrix = self.get_matrix()
+        cases = list(MatrixCase.objects.of_matrix(matrix).values("pk", "number", "name", "scenario"))
+        context.update(
+            matrix=matrix,
+            matrix_tab="supplies",
+            imported=bool(cases),
+            can_import=self.can_manage and matrix.is_active,
+            detail_data={
+                "groups": MatrixSupply.objects.grouped(matrix),
+                "cases": [
+                    {
+                        "id": case["pk"],
+                        "number": case["number"],
+                        "name": clean_text(case["name"]),
+                        "scenario": clean_text(case["scenario"] or ""),
+                    }
+                    for case in cases
+                ],
+            },
         )
         return context
 
