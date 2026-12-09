@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Change Request · {{ matrix.name }} · {{ project.name }} · Test Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrix_list.css' %}">
+<link rel="stylesheet" href="{% static 'css/matrix_change_requests.css' %}">
+
+<main class="page">
+  {% include "projects/_tabs.html" %}
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ matrix.name }}</h1>
+      <p class="muted">
+        {{ project.name }}
+        {% if not matrix.is_active %}· <span class="status status--inactive">Archivada</span>{% endif %}
+      </p>
+    </div>
+    <div class="table__actions">
+      <a class="btn btn--secondary" href="{% url 'matrix:list' project_id=project.pk %}">← Volver</a>
+    </div>
+  </div>
+
+  {% for message in messages %}<p class="ml-message">{{ message }}</p>{% endfor %}
+
+  {% include "matrix/_tabs.html" %}
+
+  <section class="card cr-card">
+    <div class="mv-title">
+      <h2 class="section-title">Change Request</h2>
+    </div>
+
+    {% if not can_edit %}
+      <p class="access-note">
+        {% if not project.is_active %}El proyecto está archivado: los change requests están en solo lectura.
+        {% elif not matrix.is_active %}La matriz está archivada: los change requests están en solo lectura.
+        {% else %}Solo puedes consultar los change requests: para crearlos o editarlos tienes que estar asignado al proyecto o ser líder del equipo.
+        {% endif %}
+      </p>
+    {% endif %}{# end: read-only note #}
+
+    <div id="cr-root"
+         {% if can_edit %}data-editable="1"
+         data-create-url="{% url 'matrix:change_request_create' project_id=project.pk pk=matrix.pk %}"
+         data-update-url="{% url 'matrix:change_request_update' project_id=project.pk pk=matrix.pk change_pk=0 %}"{% endif %}></div>
+    <noscript><p class="muted">Activa JavaScript para ver y editar los change requests.</p></noscript>
+  </section>
+  {{ change_requests_data|json_script:"change-requests-data" }}
+</main>
+
+<script src="{% static 'js/matrix_change_requests.js' %}" defer></script>
+{% endblock %}

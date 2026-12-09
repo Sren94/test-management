@@ -19,12 +19,21 @@ from .forms import (
     MatrixForm,
     SupplySheetForm,
     case_field_form,
+    change_request_field_form,
     defect_field_form,
     event_field_form,
     note_field_form,
 )
 from .managers import clean_text
-from .models import Matrix, MatrixCase, MatrixDefect, MatrixEvent, MatrixNote, MatrixSupply
+from .models import (
+    Matrix,
+    MatrixCase,
+    MatrixChangeRequest,
+    MatrixDefect,
+    MatrixEvent,
+    MatrixNote,
+    MatrixSupply,
+)
 
 SESSION_PREFIX = "matrix_import"  # one pending Excel per user and matrix
 SUPPLIES_SESSION_PREFIX = "matrix_supplies"  # the pending supplies Excel, kept apart
@@ -650,6 +659,95 @@ class DefectUpdateView(DefectEndpoint):
             return error
         MatrixDefect.objects.update_fields(defect, **form.cleaned_data)
         return JsonResponse({"ok": True, "value": defect_value(form.cleaned_data[field])})
+
+
+# --- change requests ("Change Request"): its own page and its autosave endpoints ---
+def change_request_value(value):
+    """The value of a change request field as JSON (the dates go as AAAA-MM-DD, no date as "")."""
+    if value is None:
+        return ""
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+class MatrixChangeRequestsView(MatrixAccessMixin, TemplateView):
+    """The change requests of the matrix. Who can see the project reads them; only who can
+    manage it (active project and matrix) creates and edits them. They do not depend on the
+    cases of the matrix. All of them are shown (no filters)."""
+
+    template_name = "matrix/change_requests.html"
+    require_manage = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        matrix = self.get_matrix()
+        context.update(
+            matrix=matrix,
+            matrix_tab="change_requests",
+            can_edit=self.can_manage and matrix.is_active,
+            change_requests_data={
+                "change_requests": MatrixChangeRequest.objects.viewer_data(matrix),
+                "options": {
+                    "phases": list(MatrixChangeRequest.Phase.choices),
+                    "categories": list(MatrixChangeRequest.Category.choices),
+                },
+                "defaults": {
+                    "category": MatrixChangeRequest.Category.CHANGE_REQUEST.value,
+                },
+            },
+        )
+        return context
+
+
+class ChangeRequestEndpoint(MatrixAccessMixin, View):
+    """Autosave of the change requests. Only who can manage the project; the matrix must be
+    active."""
+
+    http_method_names = ["post"]
+
+    def read_field(self, request, instance):
+        """Validates the ONE field sent. Returns (form, field, error response)."""
+        field = request.POST.get("field", "")
+        form = change_request_field_form(field, request.POST.get("value", ""), instance)
+        if form is None:
+            return None, field, fail("Ese campo no se puede modificar.")
+        if not form.is_valid():
+            return None, field, fail(" ".join(form.errors.get(field, [])) or "Valor no válido.")
+        return form, field, None
+
+
+class ChangeRequestCreateView(ChangeRequestEndpoint):
+    """Creates the change request with the first field the person writes (the start date is
+    today's and the category CHANGE REQUEST until they change them)."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        form, field, error = self.read_field(request, MatrixChangeRequest(matrix=matrix))
+        if error:
+            return error
+        change = MatrixChangeRequest.objects.create_for(matrix, **form.cleaned_data)
+        return JsonResponse(
+            {
+                "ok": True,
+                "id": change.pk,
+                "start_date": change.start_date.isoformat(),
+                "value": change_request_value(form.cleaned_data[field]),
+            }
+        )
+
+
+class ChangeRequestUpdateView(ChangeRequestEndpoint):
+    """Autosave of ONE field of an existing change request."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        change = get_object_or_404(
+            MatrixChangeRequest.objects.of_matrix(matrix), pk=kwargs["change_pk"]
+        )
+        form, field, error = self.read_field(request, change)
+        if error:
+            return error
+        MatrixChangeRequest.objects.update_fields(change, **form.cleaned_data)
+        return JsonResponse({"ok": True, "value": change_request_value(form.cleaned_data[field])})
 
 
 # --- supplies import (JSON endpoints, same rules as the cases import) ---------

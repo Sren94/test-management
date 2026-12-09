@@ -32,4 +32,7 @@ urlpatterns = [
     path("<int:pk>/defects/", views.MatrixDefectsView.as_view(), name="defects"),
     path("<int:pk>/defects/create/", views.DefectCreateView.as_view(), name="defect_create"),
     path("<int:pk>/defects/<int:defect_pk>/update/", views.DefectUpdateView.as_view(), name="defect_update"),
+    path("<int:pk>/change-requests/", views.MatrixChangeRequestsView.as_view(), name="change_requests"),
+    path("<int:pk>/change-requests/create/", views.ChangeRequestCreateView.as_view(), name="change_request_create"),
+    path("<int:pk>/change-requests/<int:change_pk>/update/", views.ChangeRequestUpdateView.as_view(), name="change_request_update"),
 ]

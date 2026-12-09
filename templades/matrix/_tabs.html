@@ -14,5 +14,8 @@
   <a class="tabs__item {% if matrix_tab == 'defects' %}is-active{% endif %}"
      href="{% url 'matrix:defects' project_id=project.pk pk=matrix.pk %}"
      {% if matrix_tab == 'defects' %}aria-current="page"{% endif %}>Defectos</a>
+  <a class="tabs__item {% if matrix_tab == 'change_requests' %}is-active{% endif %}"
+     href="{% url 'matrix:change_requests' project_id=project.pk pk=matrix.pk %}"
+     {% if matrix_tab == 'change_requests' %}aria-current="page"{% endif %}>Change Request</a>
   {# Future sections go here, one link per feature #}
 </nav>

@@ -3,6 +3,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .managers import MatrixCaseManager, MatrixManager, MatrixStepManager, MatrixSupplyManager
+from .managers_change_requests import MatrixChangeRequestManager
 from .managers_defects import MatrixDefectManager
 from .managers_events import MatrixEventManager
 from .managers_notes import MatrixNoteManager
@@ -383,3 +384,49 @@ class MatrixDefect(models.Model):
 
     def __str__(self) -> str:
         return f"{self.start_date:%d/%m/%Y} · {self.defect_id or self.description[:40]}".strip(" ·")
+
+
+class MatrixChangeRequest(models.Model):
+    """A change request of the matrix (change request).
+
+    Like the defects, it belongs to the matrix (not to its cases), a matrix has many change
+    requests, and each one has its own dates (only the day, no time). The solution time is
+    free text.
+    """
+
+    class Phase(models.TextChoices):
+        UAT = "UAT", "UAT"
+        E2E = "E2E", "E2E"
+        IOT = "IOT", "IOT"
+
+    class Category(models.TextChoices):
+        CHANGE_REQUEST = "CHANGE_REQUEST", "CHANGE REQUEST"
+
+    matrix = models.ForeignKey(
+        Matrix, on_delete=models.PROTECT, related_name="change_requests", verbose_name="matriz"
+    )
+    phase = models.CharField("Fase", max_length=3, choices=Phase.choices, blank=True)
+    category = models.CharField(
+        "Categoría",
+        max_length=20,
+        choices=Category.choices,
+        default=Category.CHANGE_REQUEST,
+        blank=True,
+    )
+    description = models.CharField("Descripción", max_length=500, blank=True)
+    request_id = models.CharField("ID", max_length=150, blank=True)
+    affected_cp = models.CharField("CP Afectado", max_length=150, blank=True)
+    solution_owner = models.CharField("Responsable de solución", max_length=150, blank=True)
+    start_date = models.DateField("Fecha de inicio", default=timezone.localdate)
+    end_date = models.DateField("Fecha de cierre", null=True, blank=True)
+    solution_time = models.CharField("Tiempo de solución", max_length=50, blank=True)
+
+    objects = MatrixChangeRequestManager()
+
+    class Meta:
+        ordering = ["-start_date", "pk"]
+        verbose_name = "change request"
+        verbose_name_plural = "change requests"
+
+    def __str__(self) -> str:
+        return f"{self.start_date:%d/%m/%Y} · {self.request_id or self.description[:40]}".strip(" ·")

@@ -1,7 +1,15 @@
 from django import forms
 from django.forms import modelform_factory
 
-from .models import Matrix, MatrixCase, MatrixDefect, MatrixEvent, MatrixNote, MatrixSupply
+from .models import (
+    Matrix,
+    MatrixCase,
+    MatrixChangeRequest,
+    MatrixDefect,
+    MatrixEvent,
+    MatrixNote,
+    MatrixSupply,
+)
 
 # Fields of a case that the team edits by hand (autosaved from the detail page).
 EDITABLE_CASE_FIELDS = ("channel_region", "jira_id", "status", "execution_date", "comment")
@@ -44,6 +52,19 @@ EDITABLE_DEFECT_FIELDS = (
     "end_date",
     "solution_time",
     "priority",
+)
+
+# Fields of a change request that the team edits by hand (autosaved from its page).
+EDITABLE_CHANGE_REQUEST_FIELDS = (
+    "phase",
+    "category",
+    "description",
+    "request_id",
+    "affected_cp",
+    "solution_owner",
+    "start_date",
+    "end_date",
+    "solution_time",
 )
 
 
@@ -136,4 +157,17 @@ def defect_field_form(field, value, instance):
     if field not in EDITABLE_DEFECT_FIELDS:
         return None
     form_class = modelform_factory(MatrixDefect, fields=[field])
+    return form_class({field: value}, instance=instance)
+
+
+def change_request_field_form(field, value, instance):
+    """Same as case_field_form, for ONE editable field of a change request.
+
+    The instance can be a new one (MatrixChangeRequest(matrix=matrix)): that is how the first
+    keystroke of a new change request is validated before it is created. The start date is
+    required (it cannot be cleared); the end date and the rest can be empty.
+    """
+    if field not in EDITABLE_CHANGE_REQUEST_FIELDS:
+        return None
+    form_class = modelform_factory(MatrixChangeRequest, fields=[field])
     return form_class({field: value}, instance=instance)
