@@ -113,7 +113,9 @@ class ProjectManager(models.Manager.from_queryset(ProjectQuerySet)):
             team=team,
             created_by=created_by,
         )
-        ProjectAssignment.objects.create(project=project, user=created_by)
+        ProjectAssignment.objects.create(
+            project=project, user=created_by, reason="Creador del proyecto"
+        )
         return project
 
 
@@ -157,12 +159,12 @@ class ProjectAssignmentManager(models.Manager.from_queryset(ProjectAssignmentQue
         )
 
     @transaction.atomic
-    def assign(self, *, project, user):
-        """Assigns the user to the project.
+    def assign(self, *, project, user, reason=""):
+        """Assigns the user to the project, with the reason why.
 
         Returns None if the user is not an active member of the project's team
         or is already assigned.
         """
         if not self.candidates(project).filter(pk=user.pk).exists():
             return None
-        return self.create(project=project, user=user)
+        return self.create(project=project, user=user, reason=reason)

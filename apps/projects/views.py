@@ -195,14 +195,15 @@ class ProjectAssignView(ProjectStateView):
         form = ProjectAssignForm(request.POST, project=project)
         if form.is_valid():
             user = form.cleaned_data["user"]
-            if ProjectAssignment.objects.assign(project=project, user=user):
+            reason = form.cleaned_data["reason"]
+            if ProjectAssignment.objects.assign(project=project, user=user, reason=reason):
                 messages.success(request, f"{user.get_full_name()} fue asignado al proyecto.")
             else:
                 messages.error(request, "No se pudo asignar a esa persona.")
         else:
-            messages.error(
-                request, "Elige a una persona del equipo que aún no esté asignada."
-            )
+            for errors in form.errors.values():
+                for error in errors:
+                    messages.error(request, error)
         return redirect("projects:detail", pk=project.pk)
 
 

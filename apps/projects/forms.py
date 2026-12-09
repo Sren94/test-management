@@ -60,15 +60,33 @@ class ProjectUpdateForm(forms.ModelForm):
 
 
 class ProjectAssignForm(forms.Form):
-    """Picks a person of the project's team who is not assigned yet."""
+    """Picks a person of the project's team who is not assigned yet, and why."""
 
     user = forms.ModelChoiceField(
         label="Persona",
         queryset=User.objects.none(),
         empty_label="Selecciona una persona",
+        error_messages={
+            "required": "Elige a una persona del equipo.",
+            "invalid_choice": "Elige a una persona del equipo que aún no esté asignada.",
+        },
+    )
+    reason = forms.CharField(
+        label="Motivo",
+        max_length=250,
+        widget=forms.TextInput(
+            attrs={"maxlength": 250, "placeholder": "¿Por qué se asigna a esta persona?"}
+        ),
+        error_messages={
+            "required": "Escribe el motivo de la asignación.",
+            "max_length": "El motivo puede tener máximo 250 caracteres.",
+        },
     )
 
     def __init__(self, *args, project, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["user"].queryset = ProjectAssignment.objects.candidates(project)
         self.fields["user"].label_from_instance = lambda u: f"{u.get_full_name()} ({u.username})"
+
+    def clean_reason(self):
+        return " ".join(self.cleaned_data["reason"].split())

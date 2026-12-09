@@ -1,7 +1,10 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ project.name }} · Test Management{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="{% static 'css/project_detail.css' %}">
+
 <main class="page">
     {% include "projects/_tabs.html" %}
   <div class="page-header">
@@ -67,6 +70,7 @@
           <tr>
             <th>Nombre</th>
             <th>Usuario</th>
+            <th>Motivo</th>
             <th>Asignado el</th>
             {% if project.can_manage %}<th>Acciones</th>{% endif %}
           </tr>
@@ -76,6 +80,7 @@
             <tr>
               <td>{{ a.user.get_full_name }}</td>
               <td>{{ a.user.username }}</td>
+              <td class="cell-reason">{{ a.reason|default:"—" }}</td>
               <td>{{ a.assigned_at|date:"d/m/Y H:i" }}</td>
               {% if project.can_manage %}
                 <td>
@@ -89,7 +94,7 @@
             </tr>
           {% empty %}
             <tr>
-              <td colspan="{% if project.can_manage %}4{% else %}3{% endif %}" class="muted">
+              <td colspan="{% if project.can_manage %}5{% else %}4{% endif %}" class="muted">
                 Este proyecto aún no tiene personas asignadas.
               </td>
             </tr>
@@ -106,6 +111,7 @@
         <form method="post" action="{% url 'projects:assign' project.pk %}" novalidate>
           {% csrf_token %}
           {% include "includes/field.html" with field=assign_form.user %}
+          {% include "includes/field.html" with field=assign_form.reason %}
           <div class="form-actions">
             <button class="btn" type="submit">Asignar</button>
           </div>
@@ -122,18 +128,19 @@
       <div class="table-wrap">
         <table class="table">
           <thead>
-            <tr><th>Nombre</th><th>Usuario</th><th>Asignado el</th><th>Quitado el</th></tr>
+            <tr><th>Nombre</th><th>Usuario</th><th>Motivo</th><th>Asignado el</th><th>Quitado el</th></tr>
           </thead>
           <tbody>
             {% for a in history %}
               <tr>
                 <td>{{ a.user.get_full_name }}</td>
                 <td>{{ a.user.username }}</td>
+                <td class="cell-reason">{{ a.reason|default:"—" }}</td>
                 <td>{{ a.assigned_at|date:"d/m/Y H:i" }}</td>
                 <td>{{ a.removed_at|date:"d/m/Y H:i" }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="4" class="muted">Nadie ha sido quitado de este proyecto.</td></tr>
+              <tr><td colspan="5" class="muted">Nadie ha sido quitado de este proyecto.</td></tr>
             {% endfor %}
           </tbody>
         </table>

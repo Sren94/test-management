@@ -1,0 +1,8 @@
+/* reason of an assignment: it wraps instead of stretching the table */
+.cell-reason {
+  min-width: 180px;
+  max-width: 360px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

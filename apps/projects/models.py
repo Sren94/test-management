@@ -40,6 +40,8 @@ class ProjectAssignment(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="project_assignments"
     )
+    # Why this person was assigned. The form requires it; old assignments may have it empty.
+    reason = models.CharField("Motivo de la asignación", max_length=250, blank=True)
     assigned_at = models.DateTimeField(auto_now_add=True)
     removed_at = models.DateTimeField(null=True, blank=True)  # null = still assigned
 
