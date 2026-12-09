@@ -1,7 +1,7 @@
 from django import forms
 from django.forms import modelform_factory
 
-from .models import Matrix, MatrixCase, MatrixEvent, MatrixNote, MatrixSupply
+from .models import Matrix, MatrixCase, MatrixDefect, MatrixEvent, MatrixNote, MatrixSupply
 
 # Fields of a case that the team edits by hand (autosaved from the detail page).
 EDITABLE_CASE_FIELDS = ("channel_region", "jira_id", "status", "execution_date", "comment")
@@ -28,6 +28,22 @@ EDITABLE_EVENT_FIELDS = (
     "start_time",
     "end_time",
     "total_time",
+)
+
+# Fields of a defect that the team edits by hand (autosaved from the defects page).
+EDITABLE_DEFECT_FIELDS = (
+    "phase",
+    "category",
+    "description",
+    "defect_id",
+    "affected_cp",
+    "legacy",
+    "solution_owner",
+    "status",
+    "start_date",
+    "end_date",
+    "solution_time",
+    "priority",
 )
 
 
@@ -106,4 +122,18 @@ def event_field_form(field, value, instance):
     if field not in EDITABLE_EVENT_FIELDS:
         return None
     form_class = modelform_factory(MatrixEvent, fields=[field])
+    return form_class({field: value}, instance=instance)
+
+
+def defect_field_form(field, value, instance):
+    """Same as case_field_form, for ONE editable field of a defect.
+
+    The instance can be a new one (MatrixDefect(matrix=matrix)): that is how the first
+    keystroke of a new defect is validated before the defect is created. The status and the
+    start date are required (they cannot be cleared); the end date, the priority and the rest
+    can be empty.
+    """
+    if field not in EDITABLE_DEFECT_FIELDS:
+        return None
+    form_class = modelform_factory(MatrixDefect, fields=[field])
     return form_class({field: value}, instance=instance)

@@ -19,11 +19,12 @@ from .forms import (
     MatrixForm,
     SupplySheetForm,
     case_field_form,
+    defect_field_form,
     event_field_form,
     note_field_form,
 )
 from .managers import clean_text
-from .models import Matrix, MatrixCase, MatrixEvent, MatrixNote, MatrixSupply
+from .models import Matrix, MatrixCase, MatrixDefect, MatrixEvent, MatrixNote, MatrixSupply
 
 SESSION_PREFIX = "matrix_import"  # one pending Excel per user and matrix
 SUPPLIES_SESSION_PREFIX = "matrix_supplies"  # the pending supplies Excel, kept apart
@@ -560,6 +561,95 @@ class EventUpdateView(EventEndpoint):
             return error
         MatrixEvent.objects.update_fields(event, **form.cleaned_data)
         return JsonResponse({"ok": True, "value": event_value(form.cleaned_data[field])})
+
+
+# --- defects ("Defectos"): its own page and its autosave endpoints ---------------
+def defect_value(value):
+    """The value of a defect field as JSON (the dates go as AAAA-MM-DD, no date as "")."""
+    if value is None:
+        return ""
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+class MatrixDefectsView(MatrixAccessMixin, TemplateView):
+    """The defects of the matrix. Who can see the project reads them; only who can manage it
+    (active project and matrix) creates and edits them. They do not depend on the cases of
+    the matrix. All the defects are shown (no filters)."""
+
+    template_name = "matrix/defects.html"
+    require_manage = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        matrix = self.get_matrix()
+        context.update(
+            matrix=matrix,
+            matrix_tab="defects",
+            can_edit=self.can_manage and matrix.is_active,
+            defects_data={
+                "defects": MatrixDefect.objects.viewer_data(matrix),
+                "options": {
+                    "phases": list(MatrixDefect.Phase.choices),
+                    "categories": list(MatrixDefect.Category.choices),
+                    "statuses": list(MatrixDefect.Status.choices),
+                    "priorities": list(MatrixDefect.Priority.choices),
+                },
+                "defaults": {
+                    "category": MatrixDefect.Category.DEFECT.value,
+                    "status": MatrixDefect.Status.OPEN.value,
+                },
+            },
+        )
+        return context
+
+
+class DefectEndpoint(MatrixAccessMixin, View):
+    """Autosave of the defects. Only who can manage the project; the matrix must be active."""
+
+    http_method_names = ["post"]
+
+    def read_field(self, request, instance):
+        """Validates the ONE field sent. Returns (form, field, error response)."""
+        field = request.POST.get("field", "")
+        form = defect_field_form(field, request.POST.get("value", ""), instance)
+        if form is None:
+            return None, field, fail("Ese campo no se puede modificar.")
+        if not form.is_valid():
+            return None, field, fail(" ".join(form.errors.get(field, [])) or "Valor no válido.")
+        return form, field, None
+
+
+class DefectCreateView(DefectEndpoint):
+    """Creates the defect with the first field the person writes (the start date is today's,
+    the status is ABIERTO and the category DEFECTO until they change them)."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        form, field, error = self.read_field(request, MatrixDefect(matrix=matrix))
+        if error:
+            return error
+        defect = MatrixDefect.objects.create_for(matrix, **form.cleaned_data)
+        return JsonResponse(
+            {
+                "ok": True,
+                "id": defect.pk,
+                "start_date": defect.start_date.isoformat(),
+                "value": defect_value(form.cleaned_data[field]),
+            }
+        )
+
+
+class DefectUpdateView(DefectEndpoint):
+    """Autosave of ONE field of an existing defect."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        defect = get_object_or_404(MatrixDefect.objects.of_matrix(matrix), pk=kwargs["defect_pk"])
+        form, field, error = self.read_field(request, defect)
+        if error:
+            return error
+        MatrixDefect.objects.update_fields(defect, **form.cleaned_data)
+        return JsonResponse({"ok": True, "value": defect_value(form.cleaned_data[field])})
 
 
 # --- supplies import (JSON endpoints, same rules as the cases import) ---------

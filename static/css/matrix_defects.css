@@ -1,0 +1,128 @@
+/* ===== defects: a wide table with one row per defect ===== */
+.df-card { min-width: 0; max-width: 100%; font-size: .875rem; }
+
+.df-bar { display: flex; align-items: center; margin-bottom: .75rem; }
+.df-count { font-size: .75rem; color: #98a2b3; }
+
+/* ----- table: wide, it scrolls sideways on big screens ----- */
+.df-wrap { max-width: 100%; overflow-x: auto; border: 1px solid #c4cad4; border-radius: 10px; background: #fff; }
+.df-table { width: 100%; min-width: 1760px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+
+/* the width of every column (the <col> of the table) */
+.df-col-phase { width: 90px; }
+.df-col-category { width: 110px; }
+.df-col-description { width: 320px; }
+.df-col-defect_id { width: 110px; }
+.df-col-affected_cp { width: 150px; }
+.df-col-legacy { width: 140px; }
+.df-col-solution_owner { width: 170px; }
+.df-col-status { width: 140px; }
+.df-col-start_date { width: 140px; }
+.df-col-end_date { width: 140px; }
+.df-col-solution_time { width: 130px; }
+.df-col-priority { width: 120px; }
+
+.df-table th, .df-table td { border-right: 1px solid #c4cad4; border-bottom: 1px solid #c4cad4; }
+.df-table th:last-child, .df-table td:last-child { border-right: 0; }
+.df-table tbody tr:last-child td { border-bottom: 0; }
+
+.df-table th { padding: .6rem .5rem; background: #e5e7eb; color: #101828; font-weight: 600; text-align: center; }
+.df-table th.df-band { padding: .55rem; background: #d0d5dd; font-size: .9rem; letter-spacing: .02em; border-right: 0; }
+.df-table td { padding: .35rem .4rem; vertical-align: top; color: #344054; }
+
+.df-empty { padding: 1.5rem 1rem; text-align: center; color: #98a2b3; }
+
+/* ----- editable text: it looks like plain text until hover or focus; it grows with its content ----- */
+.df-area {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  box-sizing: border-box;
+  padding: .4rem .5rem;
+  overflow: hidden;
+  resize: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #344054;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.df-c-description .df-area { min-height: 5rem; }
+
+.df-select, .df-date {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: .4rem .35rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: .875rem;
+  color: #344054;
+}
+
+.df-area:hover, .df-select:hover, .df-date:hover { border-color: #d0d5dd; background: #fff; }
+.df-area:focus, .df-select:focus, .df-date:focus { outline: none; border-color: #4f46e5; background: #fff; box-shadow: 0 0 0 2px rgba(79, 70, 229, .15); }
+.df-area.is-invalid, .df-select.is-invalid, .df-date.is-invalid { border-color: #b42318; background: #fef3f2; } /* a failed save */
+
+/* the status, softly colored */
+.df-select[data-v="ABIERTO"], .df-pill[data-v="ABIERTO"] { color: #b42318; }
+.df-select[data-v="EN_PROCESO"], .df-pill[data-v="EN_PROCESO"] { color: #b54708; }
+.df-select[data-v="EN_PRUEBAS"], .df-pill[data-v="EN_PRUEBAS"] { color: #175cd3; }
+.df-select[data-v="REABIERTO"], .df-pill[data-v="REABIERTO"] { color: #c11574; }
+.df-select[data-v="RESUELTO"], .df-pill[data-v="RESUELTO"] { color: #067647; }
+.df-select[data-v="CERRADO"], .df-pill[data-v="CERRADO"] { color: #475467; }
+
+/* the priority, softly colored */
+.df-select[data-v="CRITICA"], .df-pill[data-v="CRITICA"] { color: #b42318; font-weight: 600; }
+.df-select[data-v="MAYOR"], .df-pill[data-v="MAYOR"] { color: #b54708; font-weight: 600; }
+.df-select[data-v="MENOR"], .df-pill[data-v="MENOR"] { color: #475467; font-weight: 600; }
+
+/* read-only text: the whole value, no scroll */
+.df-text { padding: .4rem .5rem; font-weight: 400; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ----- the + row, like the one of a Word table ----- */
+.df-table tfoot td { padding: 0; border-top: 1px solid #c4cad4; border-bottom: 0; border-right: 0; background: #f9fafb; }
+.df-add {
+  display: block;
+  width: 100%;
+  padding: .5rem 1rem;
+  border: 0;
+  background: transparent;
+  color: #667085;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.df-add:hover { background: #eef4ff; color: var(--color-primary, #0057b8); }
+.df-add:focus-visible { outline: 2px solid #4f46e5; outline-offset: -2px; }
+
+/* ----- small screens: every row becomes a card with its labels ----- */
+@media (max-width: 820px) {
+  .df-wrap { overflow: visible; border: 0; border-radius: 0; background: transparent; }
+  .df-table { min-width: 0; table-layout: auto; }
+  .df-table colgroup { display: none; }
+  .df-table, .df-table tbody, .df-table tfoot, .df-table tr, .df-table td { display: block; width: auto; }
+  .df-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .df-row { margin: 0 0 .75rem; border: 1px solid #c4cad4; border-radius: 12px; background: #fff; overflow: hidden; }
+  .df-table td { padding: .5rem .75rem; border-right: 0; border-bottom: 1px solid #e4e7ec; }
+  .df-table tbody tr:last-child td { border-bottom: 1px solid #e4e7ec; }
+  .df-row td:last-child { border-bottom: 0; }
+  .df-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .2rem; font-size: .75rem; color: #98a2b3; }
+  .df-area { min-height: 2.5rem; }
+  .df-c-description .df-area { min-height: 4rem; }
+  .df-select, .df-date { width: auto; min-width: 8rem; }
+
+  .df-empty-row { border: 1px solid #c4cad4; border-radius: 12px; background: #fff; }
+  .df-table tfoot td { border: 1px solid #c4cad4; border-radius: 12px; }
+}

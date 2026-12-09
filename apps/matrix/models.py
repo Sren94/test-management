@@ -3,6 +3,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .managers import MatrixCaseManager, MatrixManager, MatrixStepManager, MatrixSupplyManager
+from .managers_defects import MatrixDefectManager
 from .managers_events import MatrixEventManager
 from .managers_notes import MatrixNoteManager
 
@@ -322,3 +323,63 @@ class MatrixEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.start_date:%d/%m/%Y} · {self.event_id or self.description[:40]}".strip(" ·")
+
+
+class MatrixDefect(models.Model):
+    """A defect of the matrix (defectos).
+
+    Like the events log, it belongs to the matrix (not to its cases), a matrix has many
+    defects, and each one has its own dates (only the day, no time). The solution time is
+    free text.
+    """
+
+    class Phase(models.TextChoices):
+        UAT = "UAT", "UAT"
+        E2E = "E2E", "E2E"
+        IOT = "IOT", "IOT"
+
+    class Category(models.TextChoices):
+        DEFECT = "DEFECTO", "DEFECTO"
+
+    class Status(models.TextChoices):
+        OPEN = "ABIERTO", "ABIERTO"
+        IN_PROGRESS = "EN_PROCESO", "EN PROCESO"
+        IN_TESTING = "EN_PRUEBAS", "EN PRUEBAS"
+        REOPENED = "REABIERTO", "REABIERTO"
+        RESOLVED = "RESUELTO", "RESUELTO"
+        CLOSED = "CERRADO", "CERRADO"
+
+    class Priority(models.TextChoices):
+        CRITICAL = "CRITICA", "CRÍTICA"
+        MAJOR = "MAYOR", "MAYOR"
+        MINOR = "MENOR", "MENOR"
+
+    matrix = models.ForeignKey(
+        Matrix, on_delete=models.PROTECT, related_name="defects", verbose_name="matriz"
+    )
+    phase = models.CharField("Fase", max_length=3, choices=Phase.choices, blank=True)
+    category = models.CharField(
+        "Categoría", max_length=10, choices=Category.choices, default=Category.DEFECT, blank=True
+    )
+    description = models.CharField("Descripción", max_length=500, blank=True)
+    defect_id = models.CharField("ID", max_length=150, blank=True)
+    affected_cp = models.CharField("CP Afectado", max_length=150, blank=True)
+    legacy = models.CharField("Legado", max_length=150, blank=True)
+    solution_owner = models.CharField("Responsable de solución", max_length=150, blank=True)
+    status = models.CharField(
+        "Estatus", max_length=20, choices=Status.choices, default=Status.OPEN
+    )
+    start_date = models.DateField("Fecha de inicio", default=timezone.localdate)
+    end_date = models.DateField("Fecha de cierre", null=True, blank=True)
+    solution_time = models.CharField("Tiempo de solución", max_length=50, blank=True)
+    priority = models.CharField("Prioridad", max_length=10, choices=Priority.choices, blank=True)
+
+    objects = MatrixDefectManager()
+
+    class Meta:
+        ordering = ["-start_date", "pk"]
+        verbose_name = "defecto"
+        verbose_name_plural = "defectos"
+
+    def __str__(self) -> str:
+        return f"{self.start_date:%d/%m/%Y} · {self.defect_id or self.description[:40]}".strip(" ·")
