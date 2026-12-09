@@ -1,7 +1,7 @@
 from django import forms
 from django.forms import modelform_factory
 
-from .models import Matrix, MatrixCase, MatrixNote, MatrixSupply
+from .models import Matrix, MatrixCase, MatrixEvent, MatrixNote, MatrixSupply
 
 # Fields of a case that the team edits by hand (autosaved from the detail page).
 EDITABLE_CASE_FIELDS = ("channel_region", "jira_id", "status", "execution_date", "comment")
@@ -11,6 +11,24 @@ EDITABLE_SUPPLY_FIELDS = ("curp", "dn", "iccid", "imei", "sku", "rfc")
 
 # Fields of an important note that the team edits by hand (autosaved from the notes page).
 EDITABLE_NOTE_FIELDS = ("date", "important_notes", "next_steps", "responsible")
+
+# Fields of an event that the team edits by hand (autosaved from the events page).
+EDITABLE_EVENT_FIELDS = (
+    "phase",
+    "category",
+    "description",
+    "event_id",
+    "affected_cp",
+    "legacy",
+    "solution_owner",
+    "status",
+    "start_date",
+    "end_date",
+    "solution_time",
+    "start_time",
+    "end_time",
+    "total_time",
+)
 
 
 class MatrixForm(forms.ModelForm):
@@ -75,4 +93,17 @@ def note_field_form(field, value, instance):
     if field not in EDITABLE_NOTE_FIELDS:
         return None
     form_class = modelform_factory(MatrixNote, fields=[field])
+    return form_class({field: value}, instance=instance)
+
+
+def event_field_form(field, value, instance):
+    """Same as case_field_form, for ONE editable field of an event of the events log.
+
+    The instance can be a new one (MatrixEvent(matrix=matrix)): that is how the first
+    keystroke of a new event is validated before the event is created. The status and the
+    start date are required (they cannot be cleared); the end date and the rest can be empty.
+    """
+    if field not in EDITABLE_EVENT_FIELDS:
+        return None
+    form_class = modelform_factory(MatrixEvent, fields=[field])
     return form_class({field: value}, instance=instance)

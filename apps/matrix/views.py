@@ -19,10 +19,11 @@ from .forms import (
     MatrixForm,
     SupplySheetForm,
     case_field_form,
+    event_field_form,
     note_field_form,
 )
 from .managers import clean_text
-from .models import Matrix, MatrixCase, MatrixNote, MatrixSupply
+from .models import Matrix, MatrixCase, MatrixEvent, MatrixNote, MatrixSupply
 
 SESSION_PREFIX = "matrix_import"  # one pending Excel per user and matrix
 SUPPLIES_SESSION_PREFIX = "matrix_supplies"  # the pending supplies Excel, kept apart
@@ -471,6 +472,94 @@ class NoteUpdateView(NoteEndpoint):
             return error
         MatrixNote.objects.update_fields(note, **form.cleaned_data)
         return JsonResponse({"ok": True, "value": note_value(form.cleaned_data[field])})
+
+
+# --- events log ("Bitácora de eventos"): its own page and its autosave endpoints ---
+def event_value(value):
+    """The value of an event field as JSON (the dates go as AAAA-MM-DD, no date as "")."""
+    if value is None:
+        return ""
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+class MatrixEventsView(MatrixAccessMixin, TemplateView):
+    """The events log of the matrix. Who can see the project reads it; only who can manage it
+    (active project and matrix) creates and edits the events. It does not depend on the cases
+    of the matrix. All the events are shown (no filters)."""
+
+    template_name = "matrix/events.html"
+    require_manage = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        matrix = self.get_matrix()
+        context.update(
+            matrix=matrix,
+            matrix_tab="events",
+            can_edit=self.can_manage and matrix.is_active,
+            events_data={
+                "events": MatrixEvent.objects.viewer_data(matrix),
+                "options": {
+                    "phases": list(MatrixEvent.Phase.choices),
+                    "categories": list(MatrixEvent.Category.choices),
+                    "statuses": list(MatrixEvent.Status.choices),
+                },
+                "defaults": {
+                    "category": MatrixEvent.Category.EVENT.value,
+                    "status": MatrixEvent.Status.OPEN.value,
+                },
+            },
+        )
+        return context
+
+
+class EventEndpoint(MatrixAccessMixin, View):
+    """Autosave of the events. Only who can manage the project; the matrix must be active."""
+
+    http_method_names = ["post"]
+
+    def read_field(self, request, instance):
+        """Validates the ONE field sent. Returns (form, field, error response)."""
+        field = request.POST.get("field", "")
+        form = event_field_form(field, request.POST.get("value", ""), instance)
+        if form is None:
+            return None, field, fail("Ese campo no se puede modificar.")
+        if not form.is_valid():
+            return None, field, fail(" ".join(form.errors.get(field, [])) or "Valor no válido.")
+        return form, field, None
+
+
+class EventCreateView(EventEndpoint):
+    """Creates the event with the first field the person writes (the start date is today's,
+    the status is ABIERTO and the category EVENTO until they change them)."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        form, field, error = self.read_field(request, MatrixEvent(matrix=matrix))
+        if error:
+            return error
+        event = MatrixEvent.objects.create_for(matrix, **form.cleaned_data)
+        return JsonResponse(
+            {
+                "ok": True,
+                "id": event.pk,
+                "start_date": event.start_date.isoformat(),
+                "value": event_value(form.cleaned_data[field]),
+            }
+        )
+
+
+class EventUpdateView(EventEndpoint):
+    """Autosave of ONE field of an existing event."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        event = get_object_or_404(MatrixEvent.objects.of_matrix(matrix), pk=kwargs["event_pk"])
+        form, field, error = self.read_field(request, event)
+        if error:
+            return error
+        MatrixEvent.objects.update_fields(event, **form.cleaned_data)
+        return JsonResponse({"ok": True, "value": event_value(form.cleaned_data[field])})
 
 
 # --- supplies import (JSON endpoints, same rules as the cases import) ---------

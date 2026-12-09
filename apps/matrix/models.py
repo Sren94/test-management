@@ -3,6 +3,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .managers import MatrixCaseManager, MatrixManager, MatrixStepManager, MatrixSupplyManager
+from .managers_events import MatrixEventManager
 from .managers_notes import MatrixNoteManager
 
 
@@ -264,3 +265,60 @@ class MatrixNote(models.Model):
 
     def __str__(self) -> str:
         return f"{self.date:%d/%m/%Y} · {self.important_notes[:40]}".strip(" ·")
+
+
+class MatrixEvent(models.Model):
+    """An event of the matrix's events log (bitácora de eventos).
+
+    Like the important notes, it belongs to the matrix (not to its cases), a matrix has many
+    events, and each one has its own dates. The dates are only the day (no time). The time
+    fields are free text.
+    """
+
+    class Phase(models.TextChoices):
+        UAT = "UAT", "UAT"
+        E2E = "E2E", "E2E"
+        IOT = "IOT", "IOT"
+
+    class Category(models.TextChoices):
+        EVENT = "EVENTO", "EVENTO"
+
+    class Status(models.TextChoices):
+        OPEN = "ABIERTO", "ABIERTO"
+        IN_PROGRESS = "EN_PROCESO", "EN PROCESO"
+        IN_TESTING = "EN_PRUEBAS", "EN PRUEBAS"
+        REOPENED = "REABIERTO", "REABIERTO"
+        RESOLVED = "RESUELTO", "RESUELTO"
+        CLOSED = "CERRADO", "CERRADO"
+
+    matrix = models.ForeignKey(
+        Matrix, on_delete=models.PROTECT, related_name="events", verbose_name="matriz"
+    )
+    phase = models.CharField("Fase", max_length=3, choices=Phase.choices, blank=True)
+    category = models.CharField(
+        "Categoría", max_length=10, choices=Category.choices, default=Category.EVENT, blank=True
+    )
+    description = models.CharField("Descripción", max_length=3000, blank=True)
+    event_id = models.CharField("ID", max_length=100, blank=True)
+    affected_cp = models.CharField("CP Afectado", max_length=150, blank=True)
+    legacy = models.CharField("Legado", max_length=200, blank=True)
+    solution_owner = models.CharField("Responsable de solución", max_length=200, blank=True)
+    status = models.CharField(
+        "Estatus", max_length=20, choices=Status.choices, default=Status.OPEN
+    )
+    start_date = models.DateField("Fecha de inicio", default=timezone.localdate)
+    end_date = models.DateField("Fecha de cierre", null=True, blank=True)
+    solution_time = models.CharField("Tiempo de solución", max_length=50, blank=True)
+    start_time = models.CharField("Hora de inicio", max_length=50, blank=True)
+    end_time = models.CharField("Hora de fin", max_length=50, blank=True)
+    total_time = models.CharField("Tiempo total", max_length=50, blank=True)
+
+    objects = MatrixEventManager()
+
+    class Meta:
+        ordering = ["-start_date", "pk"]
+        verbose_name = "evento de la bitácora"
+        verbose_name_plural = "eventos de la bitácora"
+
+    def __str__(self) -> str:
+        return f"{self.start_date:%d/%m/%Y} · {self.event_id or self.description[:40]}".strip(" ·")

@@ -26,4 +26,7 @@ urlpatterns = [
     path("<int:pk>/notes/", views.MatrixNotesView.as_view(), name="notes"),
     path("<int:pk>/notes/create/", views.NoteCreateView.as_view(), name="note_create"),
     path("<int:pk>/notes/<int:note_pk>/update/", views.NoteUpdateView.as_view(), name="note_update"),
+    path("<int:pk>/events/", views.MatrixEventsView.as_view(), name="events"),
+    path("<int:pk>/events/create/", views.EventCreateView.as_view(), name="event_create"),
+    path("<int:pk>/events/<int:event_pk>/update/", views.EventUpdateView.as_view(), name="event_update"),
 ]

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Bitácora de eventos · {{ matrix.name }} · {{ project.name }} · Test Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrix_list.css' %}">
+<link rel="stylesheet" href="{% static 'css/matrix_events.css' %}">
+
+<main class="page">
+  {% include "projects/_tabs.html" %}
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ matrix.name }}</h1>
+      <p class="muted">
+        {{ project.name }}
+        {% if not matrix.is_active %}· <span class="status status--inactive">Archivada</span>{% endif %}
+      </p>
+    </div>
+    <div class="table__actions">
+      <a class="btn btn--secondary" href="{% url 'matrix:list' project_id=project.pk %}">← Volver</a>
+    </div>
+  </div>
+
+  {% for message in messages %}<p class="ml-message">{{ message }}</p>{% endfor %}
+
+  {% include "matrix/_tabs.html" %}
+
+  <section class="card ev-card">
+    <div class="mv-title">
+      <h2 class="section-title">Bitácora de eventos</h2>
+    </div>
+
+    {% if not can_edit %}
+      <p class="access-note">
+        {% if not project.is_active %}El proyecto está archivado: la bitácora está en solo lectura.
+        {% elif not matrix.is_active %}La matriz está archivada: la bitácora está en solo lectura.
+        {% else %}Solo puedes consultar la bitácora: para crear o editar eventos tienes que estar asignado al proyecto o ser líder del equipo.
+        {% endif %}
+      </p>
+    {% endif %}{# end: read-only note #}
+
+    <div id="ev-root"
+         {% if can_edit %}data-editable="1"
+         data-create-url="{% url 'matrix:event_create' project_id=project.pk pk=matrix.pk %}"
+         data-update-url="{% url 'matrix:event_update' project_id=project.pk pk=matrix.pk event_pk=0 %}"{% endif %}></div>
+    <noscript><p class="muted">Activa JavaScript para ver y editar la bitácora.</p></noscript>
+  </section>
+  {{ events_data|json_script:"events-data" }}
+</main>
+
+<script src="{% static 'js/matrix_events.js' %}" defer></script>
+{% endblock %}

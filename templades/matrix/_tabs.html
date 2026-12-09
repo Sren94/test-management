@@ -8,5 +8,8 @@
   <a class="tabs__item {% if matrix_tab == 'notes' %}is-active{% endif %}"
      href="{% url 'matrix:notes' project_id=project.pk pk=matrix.pk %}"
      {% if matrix_tab == 'notes' %}aria-current="page"{% endif %}>Notas importantes</a>
+  <a class="tabs__item {% if matrix_tab == 'events' %}is-active{% endif %}"
+     href="{% url 'matrix:events' project_id=project.pk pk=matrix.pk %}"
+     {% if matrix_tab == 'events' %}aria-current="page"{% endif %}>Bitácora de eventos</a>
   {# Future sections go here, one link per feature #}
 </nav>
