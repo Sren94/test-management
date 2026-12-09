@@ -8,6 +8,7 @@
     ["responsible", "Responsable", 500],
   ];
   const SAVE_DELAY = 300; // ms after the last key
+  const COLUMNS = FIELDS.length + 1; // the date and the three texts
 
   const esc = (text) =>
     String(text == null ? "" : text).replace(/[&<>"']/g, (char) => (
@@ -50,121 +51,162 @@
     area.style.height = area.scrollHeight + 2 + "px";
   }
 
+  // The saved notes: the latest day first; inside a day, in the order they were created.
+  function byDate(a, b) {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return a.id - b.id;
+  }
+
   function mount(root, config) {
     const editable = Boolean(config.editable);
     const today = config.today;
     let counter = 0;
     let notes = (config.notes || []).map((note) => ({ ...note, uid: ++counter }));
-    let mode = "day"; // "day": only the notes of `day`; "all": every note
-    let day = today;
+    let mode = "today"; // "today" | "all" | "range"
+    let from = "";
+    let to = "";
     let chain = Promise.resolve();
     const timers = new Map(); // "uid:field" -> timer
 
     root.innerHTML =
       '<div class="nt-bar">' +
-        '<label class="nt-filter"><span class="nt-label">Fecha</span>' +
-        '<input type="date" class="nt-day" aria-label="Filtrar por fecha"></label>' +
-        '<button type="button" class="btn btn--secondary nt-today">Hoy</button>' +
-        '<button type="button" class="btn btn--secondary nt-all" aria-pressed="false">Ver todas</button>' +
+        '<button type="button" class="btn btn--secondary nt-today" aria-pressed="true">Hoy</button>' +
+        '<button type="button" class="btn btn--secondary nt-all" aria-pressed="false">Ver todos</button>' +
+        '<label class="nt-range"><span class="nt-label">Desde</span><input type="date" class="nt-from" aria-label="Desde"></label>' +
+        '<label class="nt-range"><span class="nt-label">Hasta</span><input type="date" class="nt-to" aria-label="Hasta"></label>' +
         '<span class="nt-count"></span>' +
       "</div>" +
-      '<div class="nt-list"></div>';
-    const list = root.querySelector(".nt-list");
+      '<div class="nt-wrap"><table class="nt-table">' +
+        "<thead><tr>" +
+          '<th class="nt-c-date">Fecha</th>' +
+          FIELDS.map(([, label]) => "<th>" + label + "</th>").join("") +
+        "</tr></thead>" +
+        "<tbody></tbody>" +
+        (editable
+          ? '<tfoot><tr><td colspan="' + COLUMNS + '">' +
+            '<button type="button" class="nt-add" title="Agregar registro" aria-label="Agregar registro">+</button>' +
+            "</td></tr></tfoot>"
+          : "") +
+      "</table></div>";
+    const tbody = root.querySelector("tbody");
     const count = root.querySelector(".nt-count");
-    const dayInput = root.querySelector(".nt-day");
     const todayButton = root.querySelector(".nt-today");
     const allButton = root.querySelector(".nt-all");
+    const fromInput = root.querySelector(".nt-from");
+    const toInput = root.querySelector(".nt-to");
 
-    function sortNotes() {
-      notes.sort((a, b) => {
-        if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-        const idA = a.id === null ? Infinity : a.id; // a note not saved yet goes first
-        const idB = b.id === null ? Infinity : b.id;
-        if (idA === idB) return 0;
-        return idB > idA ? 1 : -1;
-      });
+    // --- filter --------------------------------------------------------------
+    function inFilter(date) {
+      if (mode === "all") return true;
+      if (mode === "today") return date === today;
+      return (!from || date >= from) && (!to || date <= to);
     }
 
-    function columnHtml(note, [key, label, max]) {
-      const value = note[key] || "";
-      if (editable) {
-        // the first line break after <textarea> is dropped by the browser, so one is added
-        return (
-          '<label class="nt-col"><span class="nt-label">' + label + "</span>" +
-          '<textarea class="nt-area" data-f="' + key + '" maxlength="' + max +
-          '" rows="1" autocomplete="off" spellcheck="false">\n' + esc(value) + "</textarea></label>"
-        );
-      }
-      return (
-        '<div class="nt-col"><span class="nt-label">' + label + "</span>" +
-        '<div class="nt-text">' + (value ? esc(value) : "—") + "</div></div>"
-      );
+    function filterText() {
+      if (mode === "today") return "de hoy · " + formatDate(today);
+      if (mode === "all") return "en total";
+      if (from && to) return "del " + formatDate(from) + " al " + formatDate(to);
+      return from ? "desde el " + formatDate(from) : "hasta el " + formatDate(to);
     }
 
-    function noteHtml(note) {
-      const date = editable
-        ? '<input type="date" class="nt-date" data-f="date" value="' + esc(note.date) + '" aria-label="Fecha de creación">'
-        : '<span class="nt-date-text">' + formatDate(note.date) + "</span>";
-      return (
-        '<article class="nt-note" data-u="' + note.uid + '">' +
-          '<header class="nt-head"><span class="nt-label">Fecha de creación</span>' + date + "</header>" +
-          '<div class="nt-cols">' + FIELDS.map((field) => columnHtml(note, field)).join("") + "</div>" +
-        "</article>"
-      );
+    function updateCount() {
+      const total = notes.filter((note) => inFilter(note.date)).length;
+      count.textContent = total + " registro" + (total === 1 ? "" : "s") + " " + filterText();
     }
 
-    function emptyHtml() {
-      if (mode === "day") {
-        return (
-          '<p class="nt-empty">No hay notas del ' + formatDate(day) + "." +
-          (editable ? " Usa «Nueva nota» para crear una." : "") + "</p>"
-        );
-      }
-      return '<p class="nt-empty">Todavía no hay notas.</p>';
-    }
-
-    function render() {
-      sortNotes();
-      const shown = notes.filter((note) => mode === "all" || note.date === day);
-      list.innerHTML = shown.length ? shown.map(noteHtml).join("") : emptyHtml();
-      list.querySelectorAll("textarea").forEach(autosize);
-      dayInput.value = mode === "day" ? day : "";
-      allButton.classList.toggle("is-active", mode === "all");
-      allButton.setAttribute("aria-pressed", String(mode === "all"));
-      count.textContent =
-        shown.length + " nota" + (shown.length === 1 ? "" : "s") +
-        (mode === "day" ? " del " + formatDate(day) : " en total");
-    }
-
-    // A filter change drops the blank notes that were never saved.
-    function applyFilter(newMode, newDay) {
+    // A filter change drops the blank rows that were never saved.
+    function setFilter(newMode, newFrom, newTo) {
       mode = newMode;
-      if (newDay) day = newDay;
+      from = newMode === "range" ? newFrom || "" : "";
+      to = newMode === "range" ? newTo || "" : "";
       notes = notes.filter((note) => note.id !== null || hasText(note));
       render();
     }
 
-    function newNote() {
-      mode = "day";
-      day = today;
-      let draft = notes.find((note) => note.id === null && !hasText(note));
-      if (!draft) {
-        draft = { id: null, uid: ++counter, date: today, important_notes: "", next_steps: "", responsible: "" };
-        notes.push(draft);
+    // --- rows ----------------------------------------------------------------
+    function cellHtml(note, [key, label, max]) {
+      const value = note[key] || "";
+      if (editable) {
+        // the first line break after <textarea> is dropped by the browser, so one is added
+        return (
+          '<td data-label="' + label + '"><textarea class="nt-area" data-f="' + key + '" maxlength="' + max +
+          '" rows="1" aria-label="' + label + '" autocomplete="off" spellcheck="false">\n' +
+          esc(value) + "</textarea></td>"
+        );
       }
-      render();
-      const area = list.querySelector('.nt-note[data-u="' + draft.uid + '"] textarea');
+      return '<td data-label="' + label + '"><div class="nt-text">' + (value ? esc(value) : "—") + "</div></td>";
+    }
+
+    function rowHtml(note) {
+      const date = editable
+        ? '<input type="date" class="nt-date" data-f="date" value="' + esc(note.date) + '" aria-label="Fecha">'
+        : '<span class="nt-date-text">' + formatDate(note.date) + "</span>";
+      return (
+        '<tr class="nt-row" data-u="' + note.uid + '">' +
+          '<td class="nt-c-date" data-label="Fecha">' + date + "</td>" +
+          FIELDS.map((field) => cellHtml(note, field)).join("") +
+        "</tr>"
+      );
+    }
+
+    function emptyRow() {
+      let message = "Todavía no hay registros.";
+      if (mode === "today") message = "No hay registros de hoy (" + formatDate(today) + ").";
+      if (mode === "range") message = "No hay registros en ese rango de fechas.";
+      return (
+        '<tr class="nt-empty-row"><td class="nt-empty" colspan="' + COLUMNS + '">' + message +
+        (editable && mode !== "all" ? " Usa el + para agregar uno." : "") + "</td></tr>"
+      );
+    }
+
+    function render() {
+      const visible = notes.filter((note) => inFilter(note.date));
+      const saved = visible.filter((note) => note.id !== null).sort(byDate);
+      const drafts = visible.filter((note) => note.id === null); // the new rows stay at the end
+      const shown = [...saved, ...drafts];
+      tbody.innerHTML = shown.length ? shown.map(rowHtml).join("") : emptyRow();
+      tbody.querySelectorAll("textarea").forEach(autosize);
+      fromInput.value = from;
+      toInput.value = to;
+      todayButton.classList.toggle("is-active", mode === "today");
+      todayButton.setAttribute("aria-pressed", String(mode === "today"));
+      allButton.classList.toggle("is-active", mode === "all");
+      allButton.setAttribute("aria-pressed", String(mode === "all"));
+      updateCount();
+    }
+
+    function focusRow(note) {
+      const area = tbody.querySelector('.nt-row[data-u="' + note.uid + '"] textarea');
       if (area) {
         area.focus();
         area.scrollIntoView({ block: "nearest" });
       }
     }
 
+    // The + adds one row at the end. It is not saved until something is written in it.
+    function addRecord() {
+      if (!inFilter(today)) setFilter("today");
+      let draft = notes.find((note) => note.id === null && !hasText(note));
+      if (draft) {
+        focusRow(draft);
+        return;
+      }
+      draft = { id: null, uid: ++counter, date: today, important_notes: "", next_steps: "", responsible: "" };
+      notes.push(draft);
+      const empty = tbody.querySelector(".nt-empty-row");
+      if (empty) empty.remove();
+      tbody.insertAdjacentHTML("beforeend", rowHtml(draft));
+      tbody.querySelectorAll("textarea").forEach(autosize);
+      updateCount();
+      focusRow(draft);
+    }
+
+    // --- autosave --------------------------------------------------------------
     // Nothing is shown when a save works; a failed one marks the field in red.
     function save(note, field) {
       chain = chain.then(async () => {
         const mark = (message) => {
-          const control = list.querySelector('.nt-note[data-u="' + note.uid + '"] [data-f="' + field + '"]');
+          const control = tbody.querySelector('.nt-row[data-u="' + note.uid + '"] [data-f="' + field + '"]');
           if (!control) return;
           control.classList.toggle("is-invalid", Boolean(message));
           control.title = message || "";
@@ -187,12 +229,12 @@
     }
 
     function noteOf(control) {
-      const article = control.closest(".nt-note");
-      return article ? notes.find((note) => note.uid === Number(article.dataset.u)) : null;
+      const row = control.closest(".nt-row");
+      return row ? notes.find((note) => note.uid === Number(row.dataset.u)) : null;
     }
 
     if (editable) {
-      list.addEventListener("input", (event) => {
+      tbody.addEventListener("input", (event) => {
         const control = event.target.closest("[data-f]");
         const note = control && noteOf(control);
         if (!note) return;
@@ -212,7 +254,7 @@
         }, SAVE_DELAY));
       });
 
-      list.addEventListener("focusout", (event) => {
+      tbody.addEventListener("focusout", (event) => {
         const control = event.target.closest && event.target.closest("[data-f]");
         const note = control && noteOf(control);
         if (!note) return;
@@ -228,19 +270,21 @@
         save(note, field);
       });
 
-      const button = document.getElementById("nt-new");
-      if (button) button.addEventListener("click", newNote);
+      root.querySelector(".nt-add").addEventListener("click", addRecord);
     }
 
-    dayInput.addEventListener("change", () => {
-      if (dayInput.value) applyFilter("day", dayInput.value);
-      else applyFilter("all");
-    });
-    todayButton.addEventListener("click", () => applyFilter("day", today));
-    allButton.addEventListener("click", () => applyFilter("all"));
+    // --- filter controls -------------------------------------------------------
+    todayButton.addEventListener("click", () => setFilter("today"));
+    allButton.addEventListener("click", () => setFilter("all"));
+    function onRange() {
+      if (!fromInput.value && !toInput.value) setFilter("all");
+      else setFilter("range", fromInput.value, toInput.value);
+    }
+    fromInput.addEventListener("change", onRange);
+    toInput.addEventListener("change", onRange);
 
     window.addEventListener("resize", () => {
-      list.querySelectorAll("textarea").forEach(autosize);
+      tbody.querySelectorAll("textarea").forEach(autosize);
     });
 
     render();
