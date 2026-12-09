@@ -1,0 +1,89 @@
+/* ===== execution history: a small table with one row per record ===== */
+.eh-card { min-width: 0; max-width: 100%; font-size: .875rem; }
+
+.eh-bar { display: flex; align-items: center; margin-bottom: .75rem; }
+.eh-count { font-size: .75rem; color: #98a2b3; }
+
+/* ----- table ----- */
+.eh-wrap { max-width: 720px; overflow-x: auto; border: 1px solid #c4cad4; border-radius: 10px; background: #fff; }
+.eh-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+
+/* the width of every column (the <col> of the table) */
+.eh-col-date { width: 34%; }
+.eh-col-start_time { width: 22%; }
+.eh-col-end_time { width: 22%; }
+.eh-col-total { width: 22%; }
+
+.eh-table th, .eh-table td { border-right: 1px solid #c4cad4; border-bottom: 1px solid #c4cad4; }
+.eh-table th:last-child, .eh-table td:last-child { border-right: 0; }
+.eh-table tbody tr:last-child td { border-bottom: 0; }
+
+.eh-table th { padding: .6rem .5rem; background: #e5e7eb; color: #101828; font-weight: 600; text-align: center; }
+.eh-table th.eh-band { padding: .55rem; background: #d0d5dd; font-size: .9rem; letter-spacing: .02em; border-right: 0; }
+.eh-table td { padding: .35rem .4rem; vertical-align: middle; color: #344054; }
+
+.eh-empty { padding: 1.5rem 1rem; text-align: center; color: #98a2b3; }
+
+/* ----- editable fields: they look like plain text until hover or focus ----- */
+.eh-date, .eh-time {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: .4rem .35rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: .875rem;
+  color: #344054;
+}
+.eh-time { text-align: center; font-variant-numeric: tabular-nums; }
+.eh-time::placeholder { color: #c0c5cf; }
+
+.eh-date:hover, .eh-time:hover { border-color: #d0d5dd; background: #fff; }
+.eh-date:focus, .eh-time:focus { outline: none; border-color: #4f46e5; background: #fff; box-shadow: 0 0 0 2px rgba(79, 70, 229, .15); }
+.eh-date.is-invalid, .eh-time.is-invalid { border-color: #b42318; background: #fef3f2; } /* a failed save or a wrong hour */
+
+/* the total: worked out by the page, it is never edited */
+.eh-total { padding: .4rem .5rem; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; color: #101828; }
+
+/* read-only text */
+.eh-text { padding: .4rem .5rem; font-weight: 400; line-height: 1.5; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ----- the + row, like the one of a Word table ----- */
+.eh-table tfoot td { padding: 0; border-top: 1px solid #c4cad4; border-bottom: 0; border-right: 0; background: #f9fafb; }
+.eh-add {
+  display: block;
+  width: 100%;
+  padding: .5rem 1rem;
+  border: 0;
+  background: transparent;
+  color: #667085;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.eh-add:hover { background: #eef4ff; color: var(--color-primary, #0057b8); }
+.eh-add:focus-visible { outline: 2px solid #4f46e5; outline-offset: -2px; }
+
+/* ----- small screens: every row becomes a card with its labels ----- */
+@media (max-width: 560px) {
+  .eh-wrap { max-width: none; overflow: visible; border: 0; border-radius: 0; background: transparent; }
+  .eh-table { table-layout: auto; }
+  .eh-table colgroup { display: none; }
+  .eh-table, .eh-table tbody, .eh-table tfoot, .eh-table tr, .eh-table td { display: block; width: auto; }
+  .eh-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .eh-row { margin: 0 0 .75rem; border: 1px solid #c4cad4; border-radius: 12px; background: #fff; overflow: hidden; }
+  .eh-table td { padding: .5rem .75rem; border-right: 0; border-bottom: 1px solid #e4e7ec; }
+  .eh-table tbody tr:last-child td { border-bottom: 1px solid #e4e7ec; }
+  .eh-row td:last-child { border-bottom: 0; }
+  .eh-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .2rem; font-size: .75rem; color: #98a2b3; }
+  .eh-date, .eh-time { width: auto; min-width: 8rem; text-align: left; }
+  .eh-total, .eh-text { text-align: left; padding-left: .35rem; }
+
+  .eh-empty-row { border: 1px solid #c4cad4; border-radius: 12px; background: #fff; }
+  .eh-table tfoot td { border: 1px solid #c4cad4; border-radius: 12px; }
+}

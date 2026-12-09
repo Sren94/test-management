@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Historial de ejecución · {{ matrix.name }} · {{ project.name }} · Test Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrix_list.css' %}">
+<link rel="stylesheet" href="{% static 'css/matrix_execution_history.css' %}">
+
+<main class="page">
+  {% include "projects/_tabs.html" %}
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ matrix.name }}</h1>
+      <p class="muted">
+        {{ project.name }}
+        {% if not matrix.is_active %}· <span class="status status--inactive">Archivada</span>{% endif %}
+      </p>
+    </div>
+    <div class="table__actions">
+      <a class="btn btn--secondary" href="{% url 'matrix:list' project_id=project.pk %}">← Volver</a>
+    </div>
+  </div>
+
+  {% for message in messages %}<p class="ml-message">{{ message }}</p>{% endfor %}
+
+  {% include "matrix/_tabs.html" %}
+
+  <section class="card eh-card">
+    <div class="mv-title">
+      <h2 class="section-title">Historial de ejecución de pruebas</h2>
+    </div>
+
+    {% if not can_edit %}
+      <p class="access-note">
+        {% if not project.is_active %}El proyecto está archivado: el historial está en solo lectura.
+        {% elif not matrix.is_active %}La matriz está archivada: el historial está en solo lectura.
+        {% else %}Solo puedes consultar el historial: para crear o editar registros tienes que estar asignado al proyecto o ser líder del equipo.
+        {% endif %}
+      </p>
+    {% endif %}{# end: read-only note #}
+
+    <div id="eh-root"
+         {% if can_edit %}data-editable="1"
+         data-create-url="{% url 'matrix:execution_history_create' project_id=project.pk pk=matrix.pk %}"
+         data-update-url="{% url 'matrix:execution_history_update' project_id=project.pk pk=matrix.pk record_pk=0 %}"{% endif %}></div>
+    <noscript><p class="muted">Activa JavaScript para ver y editar el historial.</p></noscript>
+  </section>
+  {{ execution_history_data|json_script:"execution-history-data" }}
+</main>
+
+<script src="{% static 'js/matrix_execution_history.js' %}" defer></script>
+{% endblock %}

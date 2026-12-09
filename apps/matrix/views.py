@@ -22,6 +22,7 @@ from .forms import (
     change_request_field_form,
     defect_field_form,
     event_field_form,
+    execution_history_field_form,
     note_field_form,
 )
 from .managers import clean_text
@@ -31,6 +32,7 @@ from .models import (
     MatrixChangeRequest,
     MatrixDefect,
     MatrixEvent,
+    MatrixExecutionHistory,
     MatrixNote,
     MatrixSupply,
 )
@@ -748,6 +750,94 @@ class ChangeRequestUpdateView(ChangeRequestEndpoint):
             return error
         MatrixChangeRequest.objects.update_fields(change, **form.cleaned_data)
         return JsonResponse({"ok": True, "value": change_request_value(form.cleaned_data[field])})
+
+
+# --- execution history ("Historial de ejecución"): its own page and its autosave endpoints ---
+def execution_history_value(value):
+    """The value of a record field as JSON: the date as AAAA-MM-DD, a time as HH:MM (24
+    hours), and no value as ""."""
+    if value is None:
+        return ""
+    if hasattr(value, "hour"):  # a time
+        return value.strftime("%H:%M")
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+class MatrixExecutionHistoryView(MatrixAccessMixin, TemplateView):
+    """The test execution history of the matrix. Who can see the project reads it; only who
+    can manage it (active project and matrix) creates and edits the records. It does not depend
+    on the cases of the matrix. All the records are shown (no filters); the total of each one
+    is worked out by the page from its two times."""
+
+    template_name = "matrix/execution_history.html"
+    require_manage = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        matrix = self.get_matrix()
+        context.update(
+            matrix=matrix,
+            matrix_tab="execution_history",
+            can_edit=self.can_manage and matrix.is_active,
+            execution_history_data={
+                "records": MatrixExecutionHistory.objects.viewer_data(matrix),
+            },
+        )
+        return context
+
+
+class ExecutionHistoryEndpoint(MatrixAccessMixin, View):
+    """Autosave of the execution history. Only who can manage the project; the matrix must be
+    active."""
+
+    http_method_names = ["post"]
+
+    def read_field(self, request, instance):
+        """Validates the ONE field sent. Returns (form, field, error response)."""
+        field = request.POST.get("field", "")
+        form = execution_history_field_form(field, request.POST.get("value", ""), instance)
+        if form is None:
+            return None, field, fail("Ese campo no se puede modificar.")
+        if not form.is_valid():
+            return None, field, fail(" ".join(form.errors.get(field, [])) or "Valor no válido.")
+        return form, field, None
+
+
+class ExecutionHistoryCreateView(ExecutionHistoryEndpoint):
+    """Creates the record with the first field the person writes (the date is today's until
+    they change it)."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        form, field, error = self.read_field(request, MatrixExecutionHistory(matrix=matrix))
+        if error:
+            return error
+        record = MatrixExecutionHistory.objects.create_for(matrix, **form.cleaned_data)
+        return JsonResponse(
+            {
+                "ok": True,
+                "id": record.pk,
+                "date": record.date.isoformat(),
+                "value": execution_history_value(form.cleaned_data[field]),
+            }
+        )
+
+
+class ExecutionHistoryUpdateView(ExecutionHistoryEndpoint):
+    """Autosave of ONE field of an existing record."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        record = get_object_or_404(
+            MatrixExecutionHistory.objects.of_matrix(matrix), pk=kwargs["record_pk"]
+        )
+        form, field, error = self.read_field(request, record)
+        if error:
+            return error
+        MatrixExecutionHistory.objects.update_fields(record, **form.cleaned_data)
+        return JsonResponse(
+            {"ok": True, "value": execution_history_value(form.cleaned_data[field])}
+        )
 
 
 # --- supplies import (JSON endpoints, same rules as the cases import) ---------

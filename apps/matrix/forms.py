@@ -7,6 +7,7 @@ from .models import (
     MatrixChangeRequest,
     MatrixDefect,
     MatrixEvent,
+    MatrixExecutionHistory,
     MatrixNote,
     MatrixSupply,
 )
@@ -66,6 +67,9 @@ EDITABLE_CHANGE_REQUEST_FIELDS = (
     "end_date",
     "solution_time",
 )
+
+# Fields of a record of the execution history that the team edits by hand (autosaved from its page).
+EDITABLE_EXECUTION_HISTORY_FIELDS = ("date", "start_time", "end_time")
 
 
 class MatrixForm(forms.ModelForm):
@@ -170,4 +174,17 @@ def change_request_field_form(field, value, instance):
     if field not in EDITABLE_CHANGE_REQUEST_FIELDS:
         return None
     form_class = modelform_factory(MatrixChangeRequest, fields=[field])
+    return form_class({field: value}, instance=instance)
+
+
+def execution_history_field_form(field, value, instance):
+    """Same as case_field_form, for ONE editable field of a record of the execution history.
+
+    The instance can be a new one (MatrixExecutionHistory(matrix=matrix)): that is how the
+    first keystroke of a new record is validated before it is created. The date is required
+    (it cannot be cleared). The times are written as HH:MM (24 hours) and can be empty.
+    """
+    if field not in EDITABLE_EXECUTION_HISTORY_FIELDS:
+        return None
+    form_class = modelform_factory(MatrixExecutionHistory, fields=[field])
     return form_class({field: value}, instance=instance)

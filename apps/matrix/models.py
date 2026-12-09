@@ -6,6 +6,7 @@ from .managers import MatrixCaseManager, MatrixManager, MatrixStepManager, Matri
 from .managers_change_requests import MatrixChangeRequestManager
 from .managers_defects import MatrixDefectManager
 from .managers_events import MatrixEventManager
+from .managers_execution_history import MatrixExecutionHistoryManager
 from .managers_notes import MatrixNoteManager
 
 
@@ -430,3 +431,31 @@ class MatrixChangeRequest(models.Model):
 
     def __str__(self) -> str:
         return f"{self.start_date:%d/%m/%Y} · {self.request_id or self.description[:40]}".strip(" ·")
+
+
+class MatrixExecutionHistory(models.Model):
+    """A record of the test execution history of the matrix (historial de ejecución de pruebas).
+
+    It belongs to the matrix (not to its cases): the day, and the time the execution started
+    and ended (24 hours, no seconds). The total (end - start) is not saved: the page works it
+    out from the two times, so it can never be out of date.
+    """
+
+    matrix = models.ForeignKey(
+        Matrix, on_delete=models.PROTECT, related_name="execution_history", verbose_name="matriz"
+    )
+    date = models.DateField("Fecha", default=timezone.localdate)
+    start_time = models.TimeField("Hora de inicio", null=True, blank=True)
+    end_time = models.TimeField("Hora de fin", null=True, blank=True)
+
+    objects = MatrixExecutionHistoryManager()
+
+    class Meta:
+        ordering = ["-date", "pk"]
+        verbose_name = "registro del historial de ejecución"
+        verbose_name_plural = "historial de ejecución de pruebas"
+
+    def __str__(self) -> str:
+        start = f"{self.start_time:%H:%M}" if self.start_time else "--:--"
+        end = f"{self.end_time:%H:%M}" if self.end_time else "--:--"
+        return f"{self.date:%d/%m/%Y} · {start} - {end}"

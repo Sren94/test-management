@@ -35,4 +35,7 @@ urlpatterns = [
     path("<int:pk>/change-requests/", views.MatrixChangeRequestsView.as_view(), name="change_requests"),
     path("<int:pk>/change-requests/create/", views.ChangeRequestCreateView.as_view(), name="change_request_create"),
     path("<int:pk>/change-requests/<int:change_pk>/update/", views.ChangeRequestUpdateView.as_view(), name="change_request_update"),
+    path("<int:pk>/execution-history/", views.MatrixExecutionHistoryView.as_view(), name="execution_history"),
+    path("<int:pk>/execution-history/create/", views.ExecutionHistoryCreateView.as_view(), name="execution_history_create"),
+    path("<int:pk>/execution-history/<int:record_pk>/update/", views.ExecutionHistoryUpdateView.as_view(), name="execution_history_update"),
 ]
