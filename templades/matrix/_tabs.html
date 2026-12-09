@@ -5,5 +5,8 @@
   <a class="tabs__item {% if matrix_tab == 'supplies' %}is-active{% endif %}"
      href="{% url 'matrix:supplies' project_id=project.pk pk=matrix.pk %}"
      {% if matrix_tab == 'supplies' %}aria-current="page"{% endif %}>Insumos{% if supplies_count %} ({{ supplies_count }}){% endif %}</a>
+  <a class="tabs__item {% if matrix_tab == 'notes' %}is-active{% endif %}"
+     href="{% url 'matrix:notes' project_id=project.pk pk=matrix.pk %}"
+     {% if matrix_tab == 'notes' %}aria-current="page"{% endif %}>Notas importantes</a>
   {# Future sections go here, one link per feature #}
 </nav>

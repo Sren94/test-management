@@ -1,7 +1,9 @@
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 from .managers import MatrixCaseManager, MatrixManager, MatrixStepManager, MatrixSupplyManager
+from .managers_notes import MatrixNoteManager
 
 
 class Matrix(models.Model):
@@ -236,3 +238,29 @@ class MatrixSupply(models.Model):
     def __str__(self) -> str:
         values = [self.curp, self.dn, self.iccid, self.imei, self.sku, self.rfc, self.op, self.os]
         return " · ".join(value for value in values if value) or f"Insumo {self.pk}"
+
+
+class MatrixNote(models.Model):
+    """An important note of a matrix: what happened, what comes next and who is in charge.
+
+    It belongs to the matrix (not to its cases), so importing the cases again keeps the notes.
+    The date is only the day (no time): today's when the note is created, and it can be edited.
+    """
+
+    matrix = models.ForeignKey(
+        Matrix, on_delete=models.PROTECT, related_name="notes", verbose_name="matriz"
+    )
+    date = models.DateField("Fecha de creación", default=timezone.localdate)
+    important_notes = models.CharField("Notas importantes", max_length=3000, blank=True)
+    next_steps = models.CharField("Siguientes pasos", max_length=3000, blank=True)
+    responsible = models.CharField("Responsable", max_length=500, blank=True)
+
+    objects = MatrixNoteManager()
+
+    class Meta:
+        ordering = ["-date", "-pk"]
+        verbose_name = "nota importante"
+        verbose_name_plural = "notas importantes"
+
+    def __str__(self) -> str:
+        return f"{self.date:%d/%m/%Y} · {self.important_notes[:40]}".strip(" ·")

@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils import timezone
 from django.views import View
 from django.views.generic import FormView, TemplateView
 
@@ -13,9 +14,15 @@ from apps.imports.forms import SheetsForm, UploadForm
 from apps.imports.supplies import detect_supply_sheets, extract_supplies
 from apps.projects.models import Project
 
-from .forms import EDITABLE_SUPPLY_FIELDS, MatrixForm, SupplySheetForm, case_field_form
+from .forms import (
+    EDITABLE_SUPPLY_FIELDS,
+    MatrixForm,
+    SupplySheetForm,
+    case_field_form,
+    note_field_form,
+)
 from .managers import clean_text
-from .models import Matrix, MatrixCase, MatrixSupply
+from .models import Matrix, MatrixCase, MatrixNote, MatrixSupply
 
 SESSION_PREFIX = "matrix_import"  # one pending Excel per user and matrix
 SUPPLIES_SESSION_PREFIX = "matrix_supplies"  # the pending supplies Excel, kept apart
@@ -387,6 +394,83 @@ class MatrixSuppliesDetailView(MatrixAccessMixin, TemplateView):
             },
         )
         return context
+
+
+# --- important notes ("Notas importantes"): its own page and its autosave endpoints ---
+def note_value(value):
+    """The value of a note field as JSON (the date goes as AAAA-MM-DD)."""
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+class MatrixNotesView(MatrixAccessMixin, TemplateView):
+    """The important notes of the matrix. Who can see the project reads them; only who can
+    manage it (active project and matrix) creates and edits them. They do not depend on the
+    cases of the matrix."""
+
+    template_name = "matrix/notes.html"
+    require_manage = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        matrix = self.get_matrix()
+        context.update(
+            matrix=matrix,
+            matrix_tab="notes",
+            can_edit=self.can_manage and matrix.is_active,
+            notes_data={
+                "notes": MatrixNote.objects.viewer_data(matrix),
+                "today": timezone.localdate().isoformat(),
+            },
+        )
+        return context
+
+
+class NoteEndpoint(MatrixAccessMixin, View):
+    """Autosave of the notes. Only who can manage the project; the matrix must be active."""
+
+    http_method_names = ["post"]
+
+    def read_field(self, request, instance):
+        """Validates the ONE field sent. Returns (form, field, error response)."""
+        field = request.POST.get("field", "")
+        form = note_field_form(field, request.POST.get("value", ""), instance)
+        if form is None:
+            return None, field, fail("Ese campo no se puede modificar.")
+        if not form.is_valid():
+            return None, field, fail(" ".join(form.errors.get(field, [])) or "Valor no válido.")
+        return form, field, None
+
+
+class NoteCreateView(NoteEndpoint):
+    """Creates the note with the first field the person writes (the date is today's)."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        form, field, error = self.read_field(request, MatrixNote(matrix=matrix))
+        if error:
+            return error
+        note = MatrixNote.objects.create_for(matrix, **form.cleaned_data)
+        return JsonResponse(
+            {
+                "ok": True,
+                "id": note.pk,
+                "date": note.date.isoformat(),
+                "value": note_value(form.cleaned_data[field]),
+            }
+        )
+
+
+class NoteUpdateView(NoteEndpoint):
+    """Autosave of ONE field of an existing note."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        note = get_object_or_404(MatrixNote.objects.of_matrix(matrix), pk=kwargs["note_pk"])
+        form, field, error = self.read_field(request, note)
+        if error:
+            return error
+        MatrixNote.objects.update_fields(note, **form.cleaned_data)
+        return JsonResponse({"ok": True, "value": note_value(form.cleaned_data[field])})
 
 
 # --- supplies import (JSON endpoints, same rules as the cases import) ---------

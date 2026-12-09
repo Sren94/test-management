@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Notas importantes · {{ matrix.name }} · {{ project.name }} · Test Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/matrix_list.css' %}">
+<link rel="stylesheet" href="{% static 'css/matrix_notes.css' %}">
+
+<main class="page">
+  {% include "projects/_tabs.html" %}
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ matrix.name }}</h1>
+      <p class="muted">
+        {{ project.name }}
+        {% if not matrix.is_active %}· <span class="status status--inactive">Archivada</span>{% endif %}
+      </p>
+    </div>
+    <div class="table__actions">
+      <a class="btn btn--secondary" href="{% url 'matrix:list' project_id=project.pk %}">← Volver</a>
+    </div>
+  </div>
+
+  {% for message in messages %}<p class="ml-message">{{ message }}</p>{% endfor %}
+
+  {% include "matrix/_tabs.html" %}
+
+  <section class="card nt-card">
+    <div class="mv-title">
+      <h2 class="section-title">Notas importantes</h2>
+      {% if can_edit %}
+        <div class="table__actions">
+          <button type="button" class="btn" id="nt-new">Nueva nota</button>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if not can_edit %}
+      <p class="access-note">
+        {% if not project.is_active %}El proyecto está archivado: las notas están en solo lectura.
+        {% elif not matrix.is_active %}La matriz está archivada: las notas están en solo lectura.
+        {% else %}Solo puedes consultar las notas: para crearlas o editarlas tienes que estar asignado al proyecto o ser líder del equipo.
+        {% endif %}
+      </p>
+    {% endif %}{# end: read-only note #}
+
+    <div id="nt-root"
+         {% if can_edit %}data-editable="1"
+         data-create-url="{% url 'matrix:note_create' project_id=project.pk pk=matrix.pk %}"
+         data-update-url="{% url 'matrix:note_update' project_id=project.pk pk=matrix.pk note_pk=0 %}"{% endif %}></div>
+    <noscript><p class="muted">Activa JavaScript para ver y editar las notas.</p></noscript>
+  </section>
+  {{ notes_data|json_script:"notes-data" }}
+</main>
+
+<script src="{% static 'js/matrix_notes.js' %}" defer></script>
+{% endblock %}

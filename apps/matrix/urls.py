@@ -23,4 +23,7 @@ urlpatterns = [
     path("<int:pk>/supplies/save/", views.SuppliesSaveView.as_view(), name="supplies_save"),
     path("<int:pk>/supplies/cancel/", views.SuppliesCancelView.as_view(), name="supplies_cancel"),
     path("<int:pk>/supplies/group/update/", views.SupplyGroupUpdateView.as_view(), name="supply_group_update"),
+    path("<int:pk>/notes/", views.MatrixNotesView.as_view(), name="notes"),
+    path("<int:pk>/notes/create/", views.NoteCreateView.as_view(), name="note_create"),
+    path("<int:pk>/notes/<int:note_pk>/update/", views.NoteUpdateView.as_view(), name="note_update"),
 ]

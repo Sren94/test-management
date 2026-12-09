@@ -1,13 +1,16 @@
 from django import forms
 from django.forms import modelform_factory
 
-from .models import Matrix, MatrixCase, MatrixSupply
+from .models import Matrix, MatrixCase, MatrixNote, MatrixSupply
 
 # Fields of a case that the team edits by hand (autosaved from the detail page).
 EDITABLE_CASE_FIELDS = ("channel_region", "jira_id", "status", "execution_date", "comment")
 
 # Fields of a supply that the team edits by hand (autosaved from the supplies page).
 EDITABLE_SUPPLY_FIELDS = ("curp", "dn", "iccid", "imei", "sku", "rfc")
+
+# Fields of an important note that the team edits by hand (autosaved from the notes page).
+EDITABLE_NOTE_FIELDS = ("date", "important_notes", "next_steps", "responsible")
 
 
 class MatrixForm(forms.ModelForm):
@@ -60,4 +63,16 @@ def supply_field_form(field, value, instance):
     if field not in EDITABLE_SUPPLY_FIELDS:
         return None
     form_class = modelform_factory(MatrixSupply, fields=[field])
+    return form_class({field: value}, instance=instance)
+
+
+def note_field_form(field, value, instance):
+    """Same as case_field_form, for ONE editable field of an important note.
+
+    The instance can be a new one (MatrixNote(matrix=matrix)): that is how the first
+    keystroke of a new note is validated before the note is created.
+    """
+    if field not in EDITABLE_NOTE_FIELDS:
+        return None
+    form_class = modelform_factory(MatrixNote, fields=[field])
     return form_class({field: value}, instance=instance)
