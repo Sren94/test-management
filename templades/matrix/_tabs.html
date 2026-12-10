@@ -24,4 +24,7 @@
      href="{% url 'matrix:invoices' project_id=project.pk pk=matrix.pk %}"
      {% if matrix_tab == 'invoices' %}aria-current="page"{% endif %}>Facturas</a>
   {# Future sections go here, one link per feature #}
+
+  {# Excel export (own app): button + modal #}
+  {% include "exports/_excel_button.html" %}
 </nav>
