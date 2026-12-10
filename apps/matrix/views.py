@@ -23,6 +23,7 @@ from .forms import (
     defect_field_form,
     event_field_form,
     execution_history_field_form,
+    invoice_field_form,
     note_field_form,
 )
 from .managers import clean_text
@@ -33,6 +34,7 @@ from .models import (
     MatrixDefect,
     MatrixEvent,
     MatrixExecutionHistory,
+    MatrixInvoice,
     MatrixNote,
     MatrixSupply,
 )
@@ -838,6 +840,98 @@ class ExecutionHistoryUpdateView(ExecutionHistoryEndpoint):
         return JsonResponse(
             {"ok": True, "value": execution_history_value(form.cleaned_data[field])}
         )
+
+
+# --- invoices ("Facturas"): its own page and its autosave endpoints ---------------
+def invoice_value(value):
+    """The value of an invoice field as JSON (the dates go as AAAA-MM-DD, no date as "")."""
+    if value is None:
+        return ""
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+class MatrixInvoicesView(MatrixAccessMixin, TemplateView):
+    """The invoices of the matrix. Who can see the project reads them; only who can manage it
+    (active project and matrix) creates and edits them. They do not depend on the cases of the
+    matrix: "ID prueba" is the NO. of a case saved as text, so importing the cases again keeps
+    the invoices. All of them are shown (no filters)."""
+
+    template_name = "matrix/invoices.html"
+    require_manage = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        matrix = self.get_matrix()
+        cases = MatrixCase.objects.of_matrix(matrix).values("number", "name")
+        context.update(
+            matrix=matrix,
+            matrix_tab="invoices",
+            can_edit=self.can_manage and matrix.is_active,
+            invoices_data={
+                "invoices": MatrixInvoice.objects.viewer_data(matrix),
+                "options": {
+                    "regions": list(MatrixInvoice.Region.choices),
+                    # the cases the "ID prueba" list offers
+                    "cases": [
+                        {"number": case["number"], "name": clean_text(case["name"])}
+                        for case in cases
+                        if case["number"]
+                    ],
+                },
+            },
+        )
+        return context
+
+
+class InvoiceEndpoint(MatrixAccessMixin, View):
+    """Autosave of the invoices. Only who can manage the project; the matrix must be active."""
+
+    http_method_names = ["post"]
+
+    def read_field(self, request, instance):
+        """Validates the ONE field sent. Returns (form, field, error response)."""
+        field = request.POST.get("field", "")
+        form = invoice_field_form(field, request.POST.get("value", ""), instance)
+        if form is None:
+            return None, field, fail("Ese campo no se puede modificar.")
+        if not form.is_valid():
+            return None, field, fail(" ".join(form.errors.get(field, [])) or "Valor no válido.")
+        return form, field, None
+
+
+class InvoiceCreateView(InvoiceEndpoint):
+    """Creates the invoice with the first field the person writes (the test date is today's
+    until they change it)."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        form, field, error = self.read_field(request, MatrixInvoice(matrix=matrix))
+        if error:
+            return error
+        invoice = MatrixInvoice.objects.create_for(matrix, **form.cleaned_data)
+        return JsonResponse(
+            {
+                "ok": True,
+                "id": invoice.pk,
+                "test_date": invoice.test_date.isoformat(),
+                "value": invoice_value(form.cleaned_data[field]),
+            }
+        )
+
+
+class InvoiceUpdateView(InvoiceEndpoint):
+    """Autosave of ONE field of an existing invoice."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        invoice = get_object_or_404(
+            MatrixInvoice.objects.of_matrix(matrix), pk=kwargs["invoice_pk"]
+        )
+        form, field, error = self.read_field(request, invoice)
+        if error:
+            return error
+        MatrixInvoice.objects.update_fields(invoice, **form.cleaned_data)
+        return JsonResponse({"ok": True, "value": invoice_value(form.cleaned_data[field])})
 
 
 # --- supplies import (JSON endpoints, same rules as the cases import) ---------

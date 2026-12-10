@@ -7,6 +7,7 @@ from .managers_change_requests import MatrixChangeRequestManager
 from .managers_defects import MatrixDefectManager
 from .managers_events import MatrixEventManager
 from .managers_execution_history import MatrixExecutionHistoryManager
+from .managers_invoices import MatrixInvoiceManager
 from .managers_notes import MatrixNoteManager
 
 
@@ -459,3 +460,46 @@ class MatrixExecutionHistory(models.Model):
         start = f"{self.start_time:%H:%M}" if self.start_time else "--:--"
         end = f"{self.end_time:%H:%M}" if self.end_time else "--:--"
         return f"{self.date:%d/%m/%Y} · {start} - {end}"
+
+
+class MatrixInvoice(models.Model):
+    """An invoice test of the matrix (facturas).
+
+    It belongs to the matrix (not to its cases). "test_id" is the NO. of the test case it
+    refers to, saved as text on purpose: importing the cases again deletes and creates them,
+    and the invoices must keep their data. The dates are only the day (no time).
+    """
+
+    class Region(models.TextChoices):
+        R1 = "R1", "R1"
+        R2 = "R2", "R2"
+        R3 = "R3", "R3"
+        R4 = "R4", "R4"
+        R5 = "R5", "R5"
+        R6 = "R6", "R6"
+        R7 = "R7", "R7"
+        R8 = "R8", "R8"
+        R9 = "R9", "R9"
+
+    matrix = models.ForeignKey(
+        Matrix, on_delete=models.PROTECT, related_name="invoices", verbose_name="matriz"
+    )
+    test_id = models.CharField("ID prueba", max_length=100, blank=True)
+    line_data = models.CharField("Datos de línea", max_length=100, blank=True)
+    account = models.CharField("Cuenta", max_length=50, blank=True)
+    region = models.CharField("Región", max_length=2, choices=Region.choices, blank=True)
+    cycle = models.CharField("Ciclo", max_length=50, blank=True)
+    cutoff_date = models.DateField("Fecha de corte", null=True, blank=True)
+    test_date = models.DateField("Fecha de prueba", default=timezone.localdate)
+    requested = models.CharField("Solicitada", max_length=50, blank=True)
+    comments = models.CharField("Comentarios", max_length=500, blank=True)
+
+    objects = MatrixInvoiceManager()
+
+    class Meta:
+        ordering = ["-test_date", "pk"]
+        verbose_name = "factura"
+        verbose_name_plural = "facturas"
+
+    def __str__(self) -> str:
+        return f"{self.test_date:%d/%m/%Y} · {self.test_id or self.account}".strip(" ·")

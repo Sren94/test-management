@@ -20,5 +20,8 @@
   <a class="tabs__item {% if matrix_tab == 'execution_history' %}is-active{% endif %}"
      href="{% url 'matrix:execution_history' project_id=project.pk pk=matrix.pk %}"
      {% if matrix_tab == 'execution_history' %}aria-current="page"{% endif %}>Historial de ejecución</a>
+  <a class="tabs__item {% if matrix_tab == 'invoices' %}is-active{% endif %}"
+     href="{% url 'matrix:invoices' project_id=project.pk pk=matrix.pk %}"
+     {% if matrix_tab == 'invoices' %}aria-current="page"{% endif %}>Facturas</a>
   {# Future sections go here, one link per feature #}
 </nav>

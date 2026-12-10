@@ -8,6 +8,7 @@ from .models import (
     MatrixDefect,
     MatrixEvent,
     MatrixExecutionHistory,
+    MatrixInvoice,
     MatrixNote,
     MatrixSupply,
 )
@@ -70,6 +71,19 @@ EDITABLE_CHANGE_REQUEST_FIELDS = (
 
 # Fields of a record of the execution history that the team edits by hand (autosaved from its page).
 EDITABLE_EXECUTION_HISTORY_FIELDS = ("date", "start_time", "end_time")
+
+# Fields of an invoice that the team edits by hand (autosaved from the invoices page).
+EDITABLE_INVOICE_FIELDS = (
+    "test_id",
+    "line_data",
+    "account",
+    "region",
+    "cycle",
+    "cutoff_date",
+    "test_date",
+    "requested",
+    "comments",
+)
 
 
 class MatrixForm(forms.ModelForm):
@@ -187,4 +201,18 @@ def execution_history_field_form(field, value, instance):
     if field not in EDITABLE_EXECUTION_HISTORY_FIELDS:
         return None
     form_class = modelform_factory(MatrixExecutionHistory, fields=[field])
+    return form_class({field: value}, instance=instance)
+
+
+def invoice_field_form(field, value, instance):
+    """Same as case_field_form, for ONE editable field of an invoice.
+
+    The instance can be a new one (MatrixInvoice(matrix=matrix)): that is how the first
+    keystroke of a new invoice is validated before it is created. The test date is required
+    (it cannot be cleared); the cutoff date, the region and the rest can be empty. The test id
+    is the NO. of a case saved as text, so it is not checked against the cases.
+    """
+    if field not in EDITABLE_INVOICE_FIELDS:
+        return None
+    form_class = modelform_factory(MatrixInvoice, fields=[field])
     return form_class({field: value}, instance=instance)

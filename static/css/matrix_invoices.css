@@ -1,0 +1,128 @@
+/* ===== invoices: a wide table with one row per invoice ===== */
+.iv-card { min-width: 0; max-width: 100%; font-size: .875rem; }
+
+.iv-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; margin-bottom: .75rem; }
+.iv-count { font-size: .75rem; color: #98a2b3; }
+
+/* ----- select and copy ----- */
+.iv-tools { display: flex; flex-wrap: wrap; gap: .5rem; }
+.iv-tools [hidden] { display: none; }
+.iv-copy:not(:disabled) { background: var(--color-primary, #0057b8); border-color: transparent; color: #fff; }
+.iv-copy:disabled { opacity: .55; cursor: not-allowed; }
+
+/* the column of the checkboxes only exists while the person is selecting */
+#iv-root:not(.is-selecting) .iv-col-select,
+#iv-root:not(.is-selecting) .iv-c-select { display: none; }
+.iv-col-select { width: 44px; }
+.iv-table td.iv-c-select { text-align: center; vertical-align: top; padding-top: .7rem; }
+.iv-check { width: 1rem; height: 1rem; margin: 0; cursor: pointer; accent-color: var(--color-primary, #0057b8); }
+.iv-row.is-selected td { background: #f5f8ff; }
+
+/* ----- table: wide, it scrolls sideways on small desktop screens ----- */
+.iv-wrap { max-width: 100%; overflow-x: auto; border: 1px solid #c4cad4; border-radius: 10px; background: #fff; }
+.iv-table { width: 100%; min-width: 1390px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+
+/* the width of every column (the <col> of the table) */
+.iv-col-test_id { width: 230px; }
+.iv-col-line_data { width: 150px; }
+.iv-col-account { width: 110px; }
+.iv-col-region { width: 90px; }
+.iv-col-cycle { width: 110px; }
+.iv-col-cutoff_date { width: 140px; }
+.iv-col-test_date { width: 140px; }
+.iv-col-requested { width: 120px; }
+.iv-col-comments { width: 300px; }
+
+.iv-table th, .iv-table td { border-right: 1px solid #c4cad4; border-bottom: 1px solid #c4cad4; }
+.iv-table th:last-child, .iv-table td:last-child { border-right: 0; }
+.iv-table tbody tr:last-child td { border-bottom: 0; }
+
+.iv-table th { padding: .6rem .5rem; background: #e5e7eb; color: #101828; font-weight: 600; text-align: center; }
+.iv-table th.iv-band { padding: .55rem; background: #d0d5dd; font-size: .9rem; letter-spacing: .02em; border-right: 0; }
+.iv-table td { padding: .35rem .4rem; vertical-align: top; color: #344054; }
+
+.iv-empty { padding: 1.5rem 1rem; text-align: center; color: #98a2b3; }
+
+/* ----- editable text: it looks like plain text until hover or focus; it grows with its content ----- */
+.iv-area {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  box-sizing: border-box;
+  padding: .4rem .5rem;
+  overflow: hidden;
+  resize: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #344054;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.iv-c-comments .iv-area { min-height: 4rem; }
+
+.iv-select, .iv-date {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: .4rem .35rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: .875rem;
+  color: #344054;
+}
+.iv-select { text-overflow: ellipsis; } /* a long case name is cut inside the box */
+
+.iv-area:hover, .iv-select:hover, .iv-date:hover { border-color: #d0d5dd; background: #fff; }
+.iv-area:focus, .iv-select:focus, .iv-date:focus { outline: none; border-color: #4f46e5; background: #fff; box-shadow: 0 0 0 2px rgba(79, 70, 229, .15); }
+.iv-area.is-invalid, .iv-select.is-invalid, .iv-date.is-invalid { border-color: #b42318; background: #fef3f2; } /* a failed save */
+
+/* read-only text: the whole value, no scroll */
+.iv-text { padding: .4rem .5rem; font-weight: 400; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ----- the + row, like the one of a Word table ----- */
+.iv-table tfoot td { padding: 0; border-top: 1px solid #c4cad4; border-bottom: 0; border-right: 0; background: #f9fafb; }
+.iv-add {
+  display: block;
+  width: 100%;
+  padding: .5rem 1rem;
+  border: 0;
+  background: transparent;
+  color: #667085;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.iv-add:hover { background: #eef4ff; color: var(--color-primary, #0057b8); }
+.iv-add:focus-visible { outline: 2px solid #4f46e5; outline-offset: -2px; }
+
+/* ----- small screens: every row becomes a card with its labels ----- */
+@media (max-width: 820px) {
+  .iv-wrap { overflow: visible; border: 0; border-radius: 0; background: transparent; }
+  .iv-table { min-width: 0; table-layout: auto; }
+  .iv-table colgroup { display: none; }
+  .iv-table, .iv-table tbody, .iv-table tfoot, .iv-table tr, .iv-table td { display: block; width: auto; }
+  .iv-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .iv-row { margin: 0 0 .75rem; border: 1px solid #c4cad4; border-radius: 12px; background: #fff; overflow: hidden; }
+  .iv-table td { padding: .5rem .75rem; border-right: 0; border-bottom: 1px solid #e4e7ec; }
+  .iv-table tbody tr:last-child td { border-bottom: 1px solid #e4e7ec; }
+  .iv-row td:last-child { border-bottom: 0; }
+  .iv-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .2rem; font-size: .75rem; color: #98a2b3; }
+  .iv-table td.iv-c-select { text-align: left; padding-top: .5rem; background: #f9fafb; }
+  .iv-area { min-height: 2.5rem; }
+  .iv-c-comments .iv-area { min-height: 4rem; }
+  .iv-select, .iv-date { width: auto; min-width: 8rem; max-width: 100%; }
+
+  .iv-empty-row { border: 1px solid #c4cad4; border-radius: 12px; background: #fff; }
+  .iv-table tfoot td { border: 1px solid #c4cad4; border-radius: 12px; }
+}
