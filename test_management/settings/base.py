@@ -118,6 +118,16 @@ STATICFILES_DIRS=[BASE_DIR/"static"]
 
 STATIC_ROOT = BASE_DIR / "staticfiles" 
 
+# Uploaded files (MEDIA): the Excel templates of the exports.
+# MEDIA_ROOT can be changed with the MEDIA_ROOT variable of the .env file (production keeps it
+# outside the code, for example in a Docker volume). By default it is the "media" folder of the
+# project, which Git ignores.
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
+
+# An upload bigger than this goes to a temporary file on disk instead of staying in memory.
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # 5 MB
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -126,4 +136,3 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Live refresh of the matrix detail page (milliseconds).
 # Testing: 3 seconds. Production: 5 * 60 * 1000 (5 minutes).
 MATRIX_SYNC_INTERVAL_MS = 3000
-
