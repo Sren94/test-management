@@ -9,7 +9,9 @@
   <span>Excel</span>
 </button>
 
-<dialog id="ex-modal" class="ex-modal" aria-labelledby="ex-title">
+<dialog id="ex-modal" class="ex-modal" aria-labelledby="ex-title"
+        data-titles-url="{% url 'exports:titles' project_id=project.pk pk=matrix.pk %}"
+        data-update-url="{% url 'exports:title_update' project_id=project.pk pk=matrix.pk %}">
   <div class="ex-box">
     <header class="ex-head">
       <span class="ex-head-icon" aria-hidden="true">
@@ -23,10 +25,32 @@
     </header>
 
     <div class="ex-body">
-      <p class="ex-muted">Aquí configuraremos la exportación de esta matriz a Excel.</p>
+      <h3 class="ex-section">Títulos del reporte</h3>
+
+      <div class="ex-field">
+        <label class="ex-label" for="ex-f-execution">Título de reporte de ejecución</label>
+        <input class="ex-input" id="ex-f-execution" type="text" maxlength="150" autocomplete="off"
+               data-ex-field="execution_report_title" disabled
+               placeholder="Reporte de ejecución UAT | DSVA | 595705 | INTEGRACIÓN DE PROVEEDOR LOOKOUT A PROCESO GLOBEX">
+      </div>
+
+      <div class="ex-field">
+        <label class="ex-label" for="ex-f-notes-title">Título de notas importantes</label>
+        <input class="ex-input" id="ex-f-notes-title" type="text" maxlength="150" autocomplete="off"
+               data-ex-field="important_notes_title" disabled
+               placeholder="EJECUCION UAT | DSVA | 595706 | INTEGRACION DE PROOVEDOR LOOKOUT A PROCESO GLOBEX">
+      </div>
+
+      <div class="ex-field">
+        <label class="ex-label" for="ex-f-notes-subtitle">Subtítulo de notas importantes</label>
+        <input class="ex-input" id="ex-f-notes-subtitle" type="text" maxlength="150" autocomplete="off"
+               data-ex-field="important_notes_subtitle" disabled
+               placeholder="595705 REQ SVA - INTEGRACION DE PROOVEDOR LOOKOUT A PROCESO GLOBEX | CRM CORPORATIVO">
+      </div>
     </div>
 
     <footer class="ex-foot">
+      <span class="ex-status" id="ex-status" role="status" aria-live="polite"></span>
       <button type="button" class="ex-btn" data-ex-close>Cerrar</button>
     </footer>
   </div>

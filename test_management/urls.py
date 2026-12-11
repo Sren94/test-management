@@ -13,6 +13,7 @@ urlpatterns = [
     path("", HomeView.as_view(), name="home"),
     path("projects/<int:project_id>/imports/", include("apps.imports.urls")),
     path("projects/<int:project_id>/matrix/", include("apps.matrix.urls")),
+    path("projects/<int:project_id>/exports/", include("apps.exports.urls")),
     path("projects/<int:project_id>/test-matrices/", include("apps.imports.urls")),
 ]
 
