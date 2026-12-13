@@ -166,6 +166,12 @@
   box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
 }
 
+.ex-hint {
+  margin: 1.1rem 0 0;
+  font-size: .8125rem;
+  color: #6b7280;
+}
+
 .ex-foot {
   display: flex;
   align-items: center;
@@ -174,6 +180,12 @@
   padding: .875rem 1.25rem;
   background: var(--ex-green-soft);
   border-top: 1px solid #cfe5d8;
+}
+
+.ex-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
 }
 
 .ex-status {
@@ -187,11 +199,14 @@
 
 .ex-btn {
   appearance: none;
+  display: inline-block;
   border: 1px solid #b7d6c4;
   background: #fff;
   color: var(--ex-green-dark);
   font: inherit;
   font-size: .875rem;
+  line-height: 1.2;
+  text-decoration: none;
   padding: .4rem .9rem;
   border-radius: .5rem;
   cursor: pointer;
@@ -200,4 +215,15 @@
 .ex-btn:hover {
   background: #f4faf6;
   border-color: var(--ex-green);
+}
+
+.ex-btn--primary {
+  background: var(--ex-green);
+  border-color: var(--ex-green-dark);
+  color: #fff;
+}
+
+.ex-btn--primary:hover {
+  background: var(--ex-green-dark);
+  border-color: var(--ex-green-dark);
 }

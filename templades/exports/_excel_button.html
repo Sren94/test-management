@@ -47,11 +47,17 @@
                data-ex-field="important_notes_subtitle" disabled
                placeholder="595705 REQ SVA - INTEGRACION DE PROOVEDOR LOOKOUT A PROCESO GLOBEX | CRM CORPORATIVO">
       </div>
+
+      <p class="ex-hint">Se descarga una copia de la plantilla con los datos de esta matriz. La plantilla original no se modifica.</p>
     </div>
 
     <footer class="ex-foot">
       <span class="ex-status" id="ex-status" role="status" aria-live="polite"></span>
-      <button type="button" class="ex-btn" data-ex-close>Cerrar</button>
+      <div class="ex-actions">
+        <button type="button" class="ex-btn" data-ex-close>Cerrar</button>
+        <a class="ex-btn ex-btn--primary" id="ex-download"
+           href="{% url 'exports:download' project_id=project.pk pk=matrix.pk %}">Descargar Excel</a>
+      </div>
     </footer>
   </div>
 </dialog>

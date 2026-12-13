@@ -1,11 +1,41 @@
-from django.http import JsonResponse
+import re
+import tempfile
+from pathlib import Path
+
+from django.conf import settings
+from django.http import HttpResponse, JsonResponse
+from django.utils.http import content_disposition_header
 from django.views import View
 
+from apps.matrix.models import MatrixStep
 from apps.matrix.views import MatrixAccessMixin
 
+from .cases_sheet import write_cases
 from .forms import titles_field_form
 from .managers import TITLE_FIELDS
 from .models import ExportTitles
+from .xlsx_writer import TemplateError
+
+TEMPLATE_NAME = "Plantilla.xlsx"  # lives in MEDIA_ROOT; it is only read, never modified
+XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+FILENAME_PREFIX = "Reporte_De_Ejecucion"
+
+
+def safe_filename_part(text: str) -> str:
+    """Keep letters, digits, "-" and "_"; any other run of characters becomes one "_"."""
+    return re.sub(r"[^\w-]+", "_", text.strip(), flags=re.ASCII).strip("_")
+
+
+def sisap_folio(matrix) -> str:
+    """First SISAP folio found in the steps of the matrix (it repeats in every step)."""
+    folio = (
+        MatrixStep.objects.filter(case__matrix=matrix)
+        .exclude(sisap_folio="")
+        .order_by("case__position", "position")
+        .values_list("sisap_folio", flat=True)
+        .first()
+    )
+    return safe_filename_part(folio.splitlines()[0]) if folio else ""
 
 
 class TitlesView(MatrixAccessMixin, View):
@@ -40,3 +70,32 @@ class TitleUpdateView(MatrixAccessMixin, View):
 
         ExportTitles.objects.update_field(matrix, field, form.cleaned_data[field])
         return JsonResponse({"ok": True})
+
+
+class DownloadExcelView(MatrixAccessMixin, View):
+    """Copy of the template filled with the matrix data; downloaded, never stored."""
+
+    require_manage = False  # exporting only needs to see the project
+
+    def get(self, request, *args, **kwargs):
+        matrix = self.get_matrix()
+        template = Path(settings.MEDIA_ROOT) / TEMPLATE_NAME
+
+        suffix = sisap_folio(matrix) or safe_filename_part(matrix.name) or "matriz"
+        filename = f"{FILENAME_PREFIX}_{suffix}.xlsx"
+
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / filename
+            try:
+                write_cases(matrix, template, output)
+            except TemplateError as error:
+                return HttpResponse(
+                    f"No se pudo generar el Excel: {error}",
+                    status=500,
+                    content_type="text/plain; charset=utf-8",
+                )
+            content = output.read_bytes()
+
+        response = HttpResponse(content, content_type=XLSX_CONTENT_TYPE)
+        response["Content-Disposition"] = content_disposition_header(True, filename)
+        return response

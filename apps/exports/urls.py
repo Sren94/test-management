@@ -15,4 +15,9 @@ urlpatterns = [
         views.TitleUpdateView.as_view(),
         name="title_update",
     ),
+    path(
+        "matrices/<int:pk>/download/",
+        views.DownloadExcelView.as_view(),
+        name="download",
+    ),
 ]
