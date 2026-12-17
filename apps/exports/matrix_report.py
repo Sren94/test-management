@@ -55,16 +55,15 @@ def defect_row(defect) -> list:
 
 
 def change_request_row(change) -> list:
-    # The change request has no "Legado" nor "Estatus" yet: those two columns stay empty.
     return [
         change.phase,
         change.get_category_display(),
         change.description,
         change.request_id,
         change.affected_cp,
-        "",
+        change.legacy,
         change.solution_owner,
-        "",
+        change.get_status_display(),
         change.start_date,
         change.end_date,
         change.solution_time,

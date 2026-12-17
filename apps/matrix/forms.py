@@ -63,7 +63,9 @@ EDITABLE_CHANGE_REQUEST_FIELDS = (
     "description",
     "request_id",
     "affected_cp",
+    "legacy",
     "solution_owner",
+    "status",
     "start_date",
     "end_date",
     "solution_time",
@@ -182,8 +184,8 @@ def change_request_field_form(field, value, instance):
     """Same as case_field_form, for ONE editable field of a change request.
 
     The instance can be a new one (MatrixChangeRequest(matrix=matrix)): that is how the first
-    keystroke of a new change request is validated before it is created. The start date is
-    required (it cannot be cleared); the end date and the rest can be empty.
+    keystroke of a new change request is validated before it is created. The status and the
+    start date are required (they cannot be cleared); the end date and the rest can be empty.
     """
     if field not in EDITABLE_CHANGE_REQUEST_FIELDS:
         return None
@@ -208,9 +210,9 @@ def invoice_field_form(field, value, instance):
     """Same as case_field_form, for ONE editable field of an invoice.
 
     The instance can be a new one (MatrixInvoice(matrix=matrix)): that is how the first
-    keystroke of a new invoice is validated before it is created. The test date is required
-    (it cannot be cleared); the cutoff date, the region and the rest can be empty. The test id
-    is the NO. of a case saved as text, so it is not checked against the cases.
+    keystroke of a new invoice is validated before the invoice is created. The test date is
+    required (it cannot be cleared); the cutoff date, the region and the rest can be empty. The
+    test id is the NO. of a case saved as text, so it is not checked against the cases.
     """
     if field not in EDITABLE_INVOICE_FIELDS:
         return None

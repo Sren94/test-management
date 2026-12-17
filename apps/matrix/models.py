@@ -405,6 +405,14 @@ class MatrixChangeRequest(models.Model):
     class Category(models.TextChoices):
         CHANGE_REQUEST = "CHANGE_REQUEST", "CHANGE REQUEST"
 
+    class Status(models.TextChoices):
+        OPEN = "ABIERTO", "ABIERTO"
+        IN_PROGRESS = "EN_PROCESO", "EN PROCESO"
+        IN_TESTING = "EN_PRUEBAS", "EN PRUEBAS"
+        REOPENED = "REABIERTO", "REABIERTO"
+        RESOLVED = "RESUELTO", "RESUELTO"
+        CLOSED = "CERRADO", "CERRADO"
+
     matrix = models.ForeignKey(
         Matrix, on_delete=models.PROTECT, related_name="change_requests", verbose_name="matriz"
     )
@@ -419,7 +427,11 @@ class MatrixChangeRequest(models.Model):
     description = models.CharField("Descripción", max_length=500, blank=True)
     request_id = models.CharField("ID", max_length=150, blank=True)
     affected_cp = models.CharField("CP Afectado", max_length=150, blank=True)
+    legacy = models.CharField("Legado", max_length=150, blank=True)
     solution_owner = models.CharField("Responsable de solución", max_length=150, blank=True)
+    status = models.CharField(
+        "Estatus", max_length=20, choices=Status.choices, default=Status.OPEN
+    )
     start_date = models.DateField("Fecha de inicio", default=timezone.localdate)
     end_date = models.DateField("Fecha de cierre", null=True, blank=True)
     solution_time = models.CharField("Tiempo de solución", max_length=50, blank=True)

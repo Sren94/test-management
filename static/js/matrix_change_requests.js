@@ -2,14 +2,16 @@
   "use strict";
 
   // [key, label, kind, max length]
-  // kind: "area" (text that grows), "select" (Fase, Categoría) or "date"
+  // kind: "area" (text that grows), "select" (Fase, Categoría, Estatus) or "date"
   const FIELDS = [
     ["phase", "Fase", "select", 3],
     ["category", "Categoría", "select", 20],
     ["description", "Descripción", "area", 500],
     ["request_id", "ID", "area", 150],
     ["affected_cp", "CP Afectado", "area", 150],
+    ["legacy", "Legado", "area", 150],
     ["solution_owner", "Responsable de solución", "area", 150],
+    ["status", "Estatus", "select", 20],
     ["start_date", "Fecha Inicio", "date", 10],
     ["end_date", "Fecha Cierre", "date", 10],
     ["solution_time", "Tiempo de Solución", "area", 50],
@@ -80,6 +82,7 @@
     const choices = {
       phase: options.phases || [],
       category: options.categories || [],
+      status: options.statuses || [],
     };
     let counter = 0;
     let changes = (config.changes || []).map((item) => ({ ...item, uid: ++counter }));
@@ -116,7 +119,7 @@
     }
 
     function selectHtml(item, key, label) {
-      // Fase can stay empty; Categoría always has a value
+      // Fase can stay empty; Categoría and Estatus always have a value
       const blank = key === "phase" ? '<option value=""></option>' : "";
       const list = choices[key]
         .map(([code, text]) => '<option value="' + esc(code) + '"' + (item[key] === code ? " selected" : "") + ">" + esc(text) + "</option>")
@@ -192,7 +195,9 @@
         description: "",
         request_id: "",
         affected_cp: "",
+        legacy: "",
         solution_owner: "",
+        status: defaults.status || "",
         start_date: localToday(),
         end_date: "",
         solution_time: "",

@@ -6,7 +6,7 @@
 
 /* ----- table: wide, it scrolls sideways on small desktop screens ----- */
 .cr-wrap { max-width: 100%; overflow-x: auto; border: 1px solid #c4cad4; border-radius: 10px; background: #fff; }
-.cr-table { width: 100%; min-width: 1400px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.cr-table { width: 100%; min-width: 1680px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 
 /* the width of every column (the <col> of the table) */
 .cr-col-phase { width: 90px; }
@@ -14,7 +14,9 @@
 .cr-col-description { width: 320px; }
 .cr-col-request_id { width: 110px; }
 .cr-col-affected_cp { width: 150px; }
+.cr-col-legacy { width: 140px; }
 .cr-col-solution_owner { width: 170px; }
+.cr-col-status { width: 140px; }
 .cr-col-start_date { width: 140px; }
 .cr-col-end_date { width: 140px; }
 .cr-col-solution_time { width: 130px; }
@@ -69,6 +71,14 @@
 .cr-area:hover, .cr-select:hover, .cr-date:hover { border-color: #d0d5dd; background: #fff; }
 .cr-area:focus, .cr-select:focus, .cr-date:focus { outline: none; border-color: #4f46e5; background: #fff; box-shadow: 0 0 0 2px rgba(79, 70, 229, .15); }
 .cr-area.is-invalid, .cr-select.is-invalid, .cr-date.is-invalid { border-color: #b42318; background: #fef3f2; } /* a failed save */
+
+/* the status, softly colored */
+.cr-select[data-v="ABIERTO"], .cr-pill[data-v="ABIERTO"] { color: #b42318; }
+.cr-select[data-v="EN_PROCESO"], .cr-pill[data-v="EN_PROCESO"] { color: #b54708; }
+.cr-select[data-v="EN_PRUEBAS"], .cr-pill[data-v="EN_PRUEBAS"] { color: #175cd3; }
+.cr-select[data-v="REABIERTO"], .cr-pill[data-v="REABIERTO"] { color: #c11574; }
+.cr-select[data-v="RESUELTO"], .cr-pill[data-v="RESUELTO"] { color: #067647; }
+.cr-select[data-v="CERRADO"], .cr-pill[data-v="CERRADO"] { color: #475467; }
 
 /* read-only text: the whole value, no scroll */
 .cr-text { padding: .4rem .5rem; font-weight: 400; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }

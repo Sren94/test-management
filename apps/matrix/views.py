@@ -694,9 +694,11 @@ class MatrixChangeRequestsView(MatrixAccessMixin, TemplateView):
                 "options": {
                     "phases": list(MatrixChangeRequest.Phase.choices),
                     "categories": list(MatrixChangeRequest.Category.choices),
+                    "statuses": list(MatrixChangeRequest.Status.choices),
                 },
                 "defaults": {
                     "category": MatrixChangeRequest.Category.CHANGE_REQUEST.value,
+                    "status": MatrixChangeRequest.Status.OPEN.value,
                 },
             },
         )
@@ -722,7 +724,7 @@ class ChangeRequestEndpoint(MatrixAccessMixin, View):
 
 class ChangeRequestCreateView(ChangeRequestEndpoint):
     """Creates the change request with the first field the person writes (the start date is
-    today's and the category CHANGE REQUEST until they change them)."""
+    today's, the status is ABIERTO and the category CHANGE REQUEST until they change them)."""
 
     def post(self, request, *args, **kwargs):
         matrix = self.get_matrix(active=True)
