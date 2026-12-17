@@ -1,12 +1,17 @@
-"""The whole report: cases, events, defects and change requests of a matrix, each one in its
-sheet of the Excel template (cell by cell, so the charts of the template keep working)."""
+"""The whole report: cases, events, defects, change requests and important notes of a matrix,
+each one in its sheet of the Excel template (cell by cell, so the charts of the template keep
+working)."""
+
+from django.utils import timezone
 
 from .cases_sheet import cases_fill
+from .models import ExportTitles
 from .xlsx_writer import SheetFill, fill_sheets
 
 EVENTS_SHEET = "Bitácora Eventos"
 DEFECTS_SHEET = "Defectos"
 CHANGE_REQUESTS_SHEET = "Change Request"
+NOTES_SHEET = "Notas importantes"
 
 # Fase | Categoria | Descripción | ID | CP Afectado | Legado | Responsable de solución |
 # Estatus | Fecha Inicio | Fecha Cierre | Tiempo de Solución | ...
@@ -16,6 +21,13 @@ CHANGE_REQUESTS_COLUMNS = 11
 
 # In these three sheets the data starts in row 3 (row 2 has the headers).
 FIRST_ROW = 3
+
+# Important notes: A is only a margin; B = Notas importantes, C = Siguientes pasos,
+# D = Responsable. The data starts in row 7 (rows 3, 4 and 6 hold the date and the titles,
+# merged across B:D in the template).
+NOTES_FIRST_ROW = 7
+NOTES_COLUMNS = 4
+NOTES_TITLE_COLUMN = 1  # B
 
 
 def event_row(event) -> list:
@@ -70,6 +82,29 @@ def change_request_row(change) -> list:
     ]
 
 
+def note_row(note) -> list:
+    # The date of the note is not exported; column A is only a margin.
+    return [None, note.important_notes, note.next_steps, note.responsible]
+
+
+def notes_fill(matrix) -> SheetFill:
+    """Only the notes of TODAY, plus today's date and the titles in the merged cells above."""
+    titles = ExportTitles.objects.filter(matrix=matrix).first()
+    today = timezone.localdate()
+    notes = matrix.notes.filter(date=today).order_by("-pk")
+    return SheetFill(
+        NOTES_SHEET,
+        [note_row(note) for note in notes],
+        first_row=NOTES_FIRST_ROW,
+        columns=NOTES_COLUMNS,
+        cells={
+            (3, NOTES_TITLE_COLUMN): f"FECHA {today:%d/%m/%Y}",
+            (4, NOTES_TITLE_COLUMN): titles.important_notes_title if titles else "",
+            (6, NOTES_TITLE_COLUMN): titles.important_notes_subtitle if titles else "",
+        },
+    )
+
+
 def report_fills(matrix) -> list:
     """Every sheet of the report, in the order they are written."""
     events = matrix.events.order_by("-start_date", "pk")
@@ -95,6 +130,7 @@ def report_fills(matrix) -> list:
             columns=CHANGE_REQUESTS_COLUMNS,
             first_row=FIRST_ROW,
         ),
+        notes_fill(matrix),
     ]
 
 

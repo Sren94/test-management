@@ -28,6 +28,8 @@ _ILLEGAL_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 _SHEET_DATA = re.compile(r"<sheetData(?:\s[^>]*)?(?:/>|>(.*?)</sheetData>)", re.S)
 _ROW = re.compile(r"<row\b[^>]*?(?:/>|>.*?</row>)", re.S)
+_OPEN_ROW = re.compile(r"<row\b[^>]*?>", re.S)
+_CELL = re.compile(r"<c\b[^>]*?(?:/>|>.*?</c>)", re.S)
 
 
 class TemplateError(Exception):
@@ -172,6 +174,50 @@ def _force_refresh(parts: dict) -> None:
                 parts[name] = xml.encode("utf-8")
 
 
+def _apply_cells(rows: list, cells: dict, first_row: int) -> list:
+    """Writes single cells in the rows ABOVE the data (titles, dates...): {(row, col): value}.
+
+    The cell keeps the style (and the merge) the template already has; only its value changes.
+    """
+    wanted = {}
+    for (row, col), value in cells.items():
+        if row < first_row:
+            wanted.setdefault(row, {})[col] = value
+    if not wanted:
+        return rows
+
+    by_number = {}
+    for xml in rows:
+        number = re.search(r'\sr="(\d+)"', xml)
+        if number:
+            by_number[int(number.group(1))] = xml
+
+    for number, values in wanted.items():
+        xml = by_number.get(number)
+        existing = {}
+        attrs = f' r="{number}"'
+        if xml is not None:
+            tag = _OPEN_ROW.match(xml).group(0)
+            attrs = re.sub(r'\sspans="[^"]*"', "", tag[4:-2] if tag.endswith("/>") else tag[4:-1])
+            if not tag.endswith("/>"):
+                inner = xml[len(tag): xml.rindex("</row>")]
+                for cell in _CELL.findall(inner):
+                    ref = re.search(r'\sr="([A-Z]+)\d+"', cell)
+                    if ref:
+                        existing[column_index(ref.group(1))] = cell
+        for col, value in values.items():
+            old = existing.get(col, "")
+            style = re.search(r'\ss="(\d+)"', old[: old.find(">") + 1]) if old else None
+            new = _cell_xml(f"{column_letter(col)}{number}", int(style.group(1)) if style else None, value)
+            if new:
+                existing[col] = new
+            else:
+                existing.pop(col, None)
+        by_number[number] = f"<row{attrs}>" + "".join(existing[col] for col in sorted(existing)) + "</row>"
+
+    return [by_number[number] for number in sorted(by_number)]
+
+
 @dataclass
 class SheetFill:
     """What to write in one sheet: rows from `first_row` down (the rows above are kept).
@@ -180,12 +226,16 @@ class SheetFill:
     Columns are 0-based (0 = A). `columns` is how many columns the sheet has (used for the
     range of the sheet and of its table, also when there are no rows). The headers are in
     the row just above `first_row`.
+
+    cells: single cells ABOVE the data, {(row, col): value} with row 1-based and col 0-based
+    (B3 is (3, 1)). Used for titles and dates; the merges of the template are kept.
     """
 
     name: str
     rows: list = field(default_factory=list)
     first_row: int = 2
     columns: int = 0
+    cells: dict = field(default_factory=dict)
 
 
 def _fill_one(parts: dict, fill: SheetFill) -> int:
@@ -212,6 +262,7 @@ def _fill_one(parts: dict, fill: SheetFill) -> int:
         elif n > data_last:
             after.append(row)  # the template's own rows below the data stay untouched
 
+    before = _apply_cells(before, fill.cells, fill.first_row)
     styles = _template_styles(old_rows, fill.first_row, data_last, ncols)
 
     new_rows = []
