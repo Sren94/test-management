@@ -10,9 +10,9 @@ from django.views import View
 from apps.matrix.models import MatrixStep
 from apps.matrix.views import MatrixAccessMixin
 
-from .cases_sheet import write_cases
 from .forms import titles_field_form
 from .managers import TITLE_FIELDS
+from .matrix_report import write_report
 from .models import ExportTitles
 from .xlsx_writer import TemplateError
 
@@ -87,7 +87,7 @@ class DownloadExcelView(MatrixAccessMixin, View):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / filename
             try:
-                write_cases(matrix, template, output)
+                write_report(matrix, template, output)
             except TemplateError as error:
                 return HttpResponse(
                     f"No se pudo generar el Excel: {error}",

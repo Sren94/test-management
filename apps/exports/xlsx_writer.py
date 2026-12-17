@@ -1,15 +1,20 @@
 """Writes rows into a sheet of an .xlsx template, editing the XML inside the zip.
 
 openpyxl is NOT used on purpose: it drops the charts of the template. Here only the
-sheet's <sheetData>, the styles and a few refresh flags change; every other part of the
-file (charts, drawings, pivot tables, other sheets) is copied byte by byte.
+sheet's <sheetData> and a few refresh flags change; every other part of the file (charts,
+drawings, pivot tables, other sheets, styles) is copied byte by byte.
+
+No format is applied: only values are written. A cell keeps the style the template already
+has in that same place (if any); dates go as text DD/MM/AAAA.
 """
 
 import os
 import re
 import tempfile
+import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -23,8 +28,6 @@ _ILLEGAL_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 _SHEET_DATA = re.compile(r"<sheetData(?:\s[^>]*)?(?:/>|>(.*?)</sheetData>)", re.S)
 _ROW = re.compile(r"<row\b[^>]*?(?:/>|>.*?</row>)", re.S)
-_CELLXFS = re.compile(r"(<cellXfs\b[^>]*>)(.*?)(</cellXfs>)", re.S)
-_XF = re.compile(r"<xf\b[^>]*?/>|<xf\b[^>]*?>.*?</xf>", re.S)
 
 
 class TemplateError(Exception):
@@ -48,53 +51,11 @@ def column_index(letters: str) -> int:
     return value - 1
 
 
-def excel_date(value: date) -> int:
-    """Excel serial number of a day (1900 system)."""
-    return (value - date(1899, 12, 30)).days
-
-
-def _set_attr(attrs: str, name: str, value: str) -> str:
-    pattern = re.compile(rf'\b{name}="[^"]*"')
-    if pattern.search(attrs):
-        return pattern.sub(f'{name}="{value}"', attrs)
-    return f'{attrs.rstrip()} {name}="{value}"'
-
-
-def _derive_style(styles: str, base: int, *, date_format=False, wrap=False):
-    """Copy the xf number "base" of the styles with a date format and/or wrapped text.
-
-    Returns (new styles xml, index of the new xf). The look of the template cell (font,
-    fill, borders) is kept.
-    """
-    match = _CELLXFS.search(styles)
-    if not match:
-        raise TemplateError("The template has no cell styles (cellXfs).")
-    head, body, tail = match.groups()
-    xfs = _XF.findall(body)
-    if not xfs:
-        raise TemplateError("The template has no cell styles (cellXfs).")
-    xf = xfs[base] if base < len(xfs) else xfs[0]
-
-    parts = re.match(r"<xf\b([^>]*?)(/?)>(.*?)(?:</xf>)?$", xf, re.S)
-    attrs, _, inner = parts.groups()
-
-    if date_format:
-        attrs = _set_attr(attrs, "numFmtId", "14")  # short date, shown DD/MM/AAAA in es-MX
-        attrs = _set_attr(attrs, "applyNumberFormat", "1")
-    if wrap:
-        attrs = _set_attr(attrs, "applyAlignment", "1")
-        alignment = re.search(r"<alignment\b([^>]*?)/>", inner)
-        if alignment:
-            new_alignment = "<alignment" + _set_attr(alignment.group(1), "wrapText", "1") + "/>"
-            inner = inner.replace(alignment.group(0), new_alignment)
-        else:
-            inner = '<alignment vertical="top" wrapText="1"/>' + inner
-
-    new_xf = f"<xf{attrs}>{inner}</xf>"
-    new_index = len(xfs)
-    head = re.sub(r'count="\d+"', f'count="{new_index + 1}"', head)
-    new_styles = styles[: match.start()] + head + body + new_xf + tail + styles[match.end():]
-    return new_styles, new_index
+def _normalize_name(text: str) -> str:
+    """Sheet names compared without accents, case or extra spaces."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    plain = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return " ".join(plain.casefold().split())
 
 
 def _find_sheet_part(parts: dict, sheet_name: str) -> str:
@@ -104,13 +65,14 @@ def _find_sheet_part(parts: dict, sheet_name: str) -> str:
     except (KeyError, ET.ParseError) as error:
         raise TemplateError("The file is not a valid .xlsx workbook.") from error
 
-    rel_id = None
-    for sheet in workbook.iter(f"{{{NS_MAIN}}}sheet"):
-        if sheet.get("name") == sheet_name:
-            rel_id = sheet.get(f"{{{NS_REL}}}id")
-            break
-    if rel_id is None:
+    sheets = list(workbook.iter(f"{{{NS_MAIN}}}sheet"))
+    chosen = next((sheet for sheet in sheets if sheet.get("name") == sheet_name), None)
+    if chosen is None:
+        wanted = _normalize_name(sheet_name)
+        chosen = next((sheet for sheet in sheets if _normalize_name(sheet.get("name")) == wanted), None)
+    if chosen is None:
         raise TemplateError(f'The template has no sheet named "{sheet_name}".')
+    rel_id = chosen.get(f"{{{NS_REL}}}id")
 
     for rel in rels.iter(f"{{{NS_PKG_REL}}}Relationship"):
         if rel.get("Id") == rel_id:
@@ -126,7 +88,7 @@ def _cell_xml(ref: str, style, value) -> str:
     if isinstance(value, bool):
         return f'<c r="{ref}"{style_attr} t="b"><v>{int(value)}</v></c>'
     if isinstance(value, date):
-        return f'<c r="{ref}"{style_attr}><v>{excel_date(value)}</v></c>'
+        value = f"{value:%d/%m/%Y}"  # no date format is applied: the date is written as text
     if isinstance(value, (int, float)):
         return f'<c r="{ref}"{style_attr}><v>{value}</v></c>'
     text = _ILLEGAL_XML.sub("", str(value))[:MAX_CELL_CHARS]
@@ -136,18 +98,21 @@ def _cell_xml(ref: str, style, value) -> str:
     )
 
 
-def _template_styles(rows_xml: list, first_row: int) -> dict:
-    """Style index of each column in the first data row of the template (if it has one)."""
+def _template_styles(rows_xml: list, first_row: int, last_row: int, ncols: int) -> dict:
+    """Style the template already has in the data area: {(row, col): s}."""
     styles = {}
     for row in rows_xml:
         number = re.search(r'\sr="(\d+)"', row)
-        if number and int(number.group(1)) == first_row:
-            for cell in re.finditer(r"<c\b[^>]*>", row):
-                tag = cell.group(0)
-                ref = re.search(r'\sr="([A-Z]+)\d+"', tag)
-                style = re.search(r'\ss="(\d+)"', tag)
-                if ref and style:
-                    styles[column_index(ref.group(1))] = int(style.group(1))
+        if not number or not first_row <= int(number.group(1)) <= last_row:
+            continue
+        for cell in re.finditer(r"<c\b[^>]*>", row):
+            tag = cell.group(0)
+            ref = re.search(r'\sr="([A-Z]+)\d+"', tag)
+            style = re.search(r'\ss="(\d+)"', tag)
+            if ref and style:
+                col = column_index(ref.group(1))
+                if col < ncols:
+                    styles[(int(number.group(1)), col)] = int(style.group(1))
     return styles
 
 
@@ -207,21 +172,82 @@ def _force_refresh(parts: dict) -> None:
                 parts[name] = xml.encode("utf-8")
 
 
-def fill_sheet(
-    template_path,
-    output_path,
-    sheet_name: str,
-    rows,
-    *,
-    first_row: int = 2,
-    date_columns=(),
-    wrap_columns=(),
-) -> int:
-    """Copy the template to output_path with `rows` written from `first_row` down.
+@dataclass
+class SheetFill:
+    """What to write in one sheet: rows from `first_row` down (the rows above are kept).
 
-    rows: list of lists (one list per row). Each value can be None, str, int, float, bool or
-    datetime.date. Columns are 0-based (0 = A). Rows above `first_row` (the headers) are kept.
-    The old content from `first_row` down is replaced. Returns the number of rows written.
+    rows: list of lists; each value can be None, str, int, float, bool or datetime.date.
+    Columns are 0-based (0 = A). `columns` is how many columns the sheet has (used for the
+    range of the sheet and of its table, also when there are no rows). The headers are in
+    the row just above `first_row`.
+    """
+
+    name: str
+    rows: list = field(default_factory=list)
+    first_row: int = 2
+    columns: int = 0
+
+
+def _fill_one(parts: dict, fill: SheetFill) -> int:
+    sheet_part = _find_sheet_part(parts, fill.name)
+    sheet_xml = parts[sheet_part].decode("utf-8")
+
+    data = _SHEET_DATA.search(sheet_xml)
+    if not data:
+        raise TemplateError(f'The sheet "{fill.name}" has no data section.')
+    old_rows = _ROW.findall(data.group(1) or "")
+
+    ncols = max(max((len(row) for row in fill.rows), default=0), fill.columns, 1)
+    data_last = fill.first_row + len(fill.rows) - 1  # < first_row when there are no rows
+
+    before, after, last_old = [], [], 0
+    for row in old_rows:
+        number = re.search(r'\sr="(\d+)"', row)
+        if not number:
+            continue
+        n = int(number.group(1))
+        last_old = max(last_old, n)
+        if n < fill.first_row:
+            before.append(row)
+        elif n > data_last:
+            after.append(row)  # the template's own rows below the data stay untouched
+
+    styles = _template_styles(old_rows, fill.first_row, data_last, ncols)
+
+    new_rows = []
+    for number in range(fill.first_row, data_last + 1):
+        values = fill.rows[number - fill.first_row]
+        cells = "".join(
+            _cell_xml(
+                f"{column_letter(col)}{number}",
+                styles.get((number, col)),
+                values[col] if col < len(values) else None,
+            )
+            for col in range(ncols)
+        )
+        if cells:
+            new_rows.append(f'<row r="{number}">{cells}</row>')
+
+    new_data = "<sheetData>" + "".join(before) + "".join(new_rows) + "".join(after) + "</sheetData>"
+    sheet_xml = sheet_xml[: data.start()] + new_data + sheet_xml[data.end():]
+
+    dimension = f"A1:{column_letter(ncols - 1)}{max(data_last, last_old, 1)}"
+    sheet_xml = re.sub(
+        r'<dimension\s+ref="[^"]*"\s*/>', f'<dimension ref="{dimension}"/>', sheet_xml, count=1
+    )
+
+    parts[sheet_part] = sheet_xml.encode("utf-8")
+    header_row = max(fill.first_row - 1, 1)  # the table starts at the headers, just above the data
+    _resize_tables(
+        parts, sheet_part, f"A{header_row}:{column_letter(ncols - 1)}{max(data_last, fill.first_row)}"
+    )
+    return len(fill.rows)
+
+
+def fill_sheets(template_path, output_path, fills) -> dict:
+    """Copy the template to output_path with every SheetFill written in its sheet.
+
+    The template is only read. Returns {sheet name: rows written}.
     """
     template_path = Path(template_path)
     output_path = Path(output_path)
@@ -235,60 +261,7 @@ def fill_sheet(
     except zipfile.BadZipFile as error:
         raise TemplateError("The template is not a valid .xlsx file.") from error
 
-    sheet_part = _find_sheet_part(parts, sheet_name)
-    sheet_xml = parts[sheet_part].decode("utf-8")
-
-    data = _SHEET_DATA.search(sheet_xml)
-    if not data:
-        raise TemplateError(f'The sheet "{sheet_name}" has no data section.')
-    old_rows = _ROW.findall(data.group(1) or "")
-
-    kept = []
-    for row in old_rows:
-        number = re.search(r'\sr="(\d+)"', row)
-        if number and int(number.group(1)) < first_row:
-            kept.append(row)
-
-    column_styles = _template_styles(old_rows, first_row)
-    styles_xml = parts["xl/styles.xml"].decode("utf-8")
-    ncols = max((len(row) for row in rows), default=0)
-    ncols = max(ncols, max(column_styles, default=-1) + 1, 1)
-
-    # one style per column, derived from the template cell when it needs a date / wrapping
-    final_styles = {}
-    for col in range(ncols):
-        base = column_styles.get(col)
-        wants_date = col in date_columns
-        wants_wrap = col in wrap_columns
-        if wants_date or wants_wrap:
-            styles_xml, final_styles[col] = _derive_style(
-                styles_xml, base or 0, date_format=wants_date, wrap=wants_wrap
-            )
-        else:
-            final_styles[col] = base
-
-    new_rows = []
-    for offset, values in enumerate(rows):
-        number = first_row + offset
-        cells = "".join(
-            _cell_xml(f"{column_letter(col)}{number}", final_styles.get(col), value)
-            for col, value in enumerate(values)
-        )
-        new_rows.append(f'<row r="{number}">{cells}</row>')
-
-    last_row = max(first_row + len(rows) - 1, first_row)
-    new_data = "<sheetData>" + "".join(kept) + "".join(new_rows) + "</sheetData>"
-    sheet_xml = sheet_xml[: data.start()] + new_data + sheet_xml[data.end():]
-
-    last_col = column_letter(ncols - 1)
-    dimension = f"A1:{last_col}{last_row}"
-    sheet_xml = re.sub(
-        r'<dimension\s+ref="[^"]*"\s*/>', f'<dimension ref="{dimension}"/>', sheet_xml, count=1
-    )
-
-    parts[sheet_part] = sheet_xml.encode("utf-8")
-    parts["xl/styles.xml"] = styles_xml.encode("utf-8")
-    _resize_tables(parts, sheet_part, dimension)
+    written = {fill.name: _fill_one(parts, fill) for fill in fills}
     _force_refresh(parts)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -302,5 +275,10 @@ def fill_sheet(
     finally:
         if os.path.exists(temp_name):
             os.remove(temp_name)
+    return written
 
-    return len(rows)
+
+def fill_sheet(template_path, output_path, sheet_name: str, rows, *, first_row: int = 2) -> int:
+    """One sheet only (see fill_sheets). Returns the number of rows written."""
+    fill = SheetFill(sheet_name, list(rows), first_row=first_row)
+    return fill_sheets(template_path, output_path, [fill])[sheet_name]
