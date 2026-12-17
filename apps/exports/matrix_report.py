@@ -1,6 +1,6 @@
-"""The whole report: the execution plan title, cases, events, defects, change requests and
-important notes of a matrix, each one in its sheet of the Excel template (cell by cell, so the
-charts of the template keep working)."""
+"""The whole report: the execution plan (title and last executions), cases, events, defects,
+change requests and important notes of a matrix, each one in its sheet of the Excel template
+(cell by cell, so the charts of the template keep working)."""
 
 from django.utils import timezone
 
@@ -16,6 +16,12 @@ NOTES_SHEET = "Notas importantes"
 
 # Execution plan: the title goes in B2 (rows 2 to 4 and columns B to W are merged there).
 PLAN_TITLE_CELL = (2, 1)
+
+# Execution plan: the last executions go in rows 23 to 27, columns C to F:
+# Fecha | Hora inicio | Hora fin | Total. The most recent one (today's, if any) goes first.
+HISTORY_FIRST_ROW = 23
+HISTORY_ROWS = 5
+HISTORY_FIRST_COLUMN = 2  # C
 
 # Fase | Categoria | Descripción | ID | CP Afectado | Legado | Responsable de solución |
 # Estatus | Fecha Inicio | Fecha Cierre | Tiempo de Solución | ...
@@ -91,12 +97,46 @@ def note_row(note) -> list:
     return [None, note.important_notes, note.next_steps, note.responsible]
 
 
-def plan_fill(titles) -> SheetFill:
-    """The execution report title, in the merged block B2 of the execution plan sheet."""
-    return SheetFill(
-        PLAN_SHEET,
-        cells={PLAN_TITLE_CELL: titles.execution_report_title if titles else ""},
-    )
+def hours(value) -> str:
+    """A time as HH:MM (24 hours); no time as an empty text."""
+    return f"{value:%H:%M}" if value else ""
+
+
+def total_time(start, end) -> str:
+    """End minus start as HH:MM. Empty when one of the two times is missing or the end is
+    before the start."""
+    if not start or not end:
+        return ""
+    minutes = (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute)
+    if minutes < 0:
+        return ""
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def history_row(record) -> list:
+    """Fecha | Hora inicio | Hora fin | Total of one record of the execution history."""
+    if record is None:  # no record: the row is left empty (it also clears the template's)
+        return [None, "", "", ""]
+    return [
+        record.date,
+        hours(record.start_time),
+        hours(record.end_time),
+        total_time(record.start_time, record.end_time),
+    ]
+
+
+def plan_fill(matrix, titles) -> SheetFill:
+    """The execution plan sheet: the report title and the last 5 executions (today backwards)."""
+    cells = {PLAN_TITLE_CELL: titles.execution_report_title if titles else ""}
+
+    today = timezone.localdate()
+    records = list(matrix.execution_history.filter(date__lte=today).order_by("-date", "-pk")[:HISTORY_ROWS])
+    records += [None] * (HISTORY_ROWS - len(records))
+    for offset, record in enumerate(records):
+        for position, value in enumerate(history_row(record)):
+            cells[(HISTORY_FIRST_ROW + offset, HISTORY_FIRST_COLUMN + position)] = value
+
+    return SheetFill(PLAN_SHEET, cells=cells)
 
 
 def notes_fill(matrix, titles) -> SheetFill:
@@ -123,7 +163,7 @@ def report_fills(matrix) -> list:
     defects = matrix.defects.order_by("-start_date", "pk")
     changes = matrix.change_requests.order_by("-start_date", "pk")
     return [
-        plan_fill(titles),
+        plan_fill(matrix, titles),
         cases_fill(matrix),
         SheetFill(
             EVENTS_SHEET,

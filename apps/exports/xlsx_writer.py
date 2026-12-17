@@ -174,6 +174,22 @@ def _force_refresh(parts: dict) -> None:
                 parts[name] = xml.encode("utf-8")
 
 
+def _drop_calc_chain(parts: dict) -> None:
+    """Removes Excel's calculation chain (the index of the cells that have formulas).
+
+    The export writes values over cells that had formulas in the template, so the chain would
+    point to formulas that no longer exist and Excel would "repair" the file. Excel builds the
+    chain again by itself when it opens the file.
+    """
+    parts.pop("xl/calcChain.xml", None)
+    for name, pattern in (
+        ("[Content_Types].xml", r"<Override\b[^>]*calcChain[^>]*/>"),
+        ("xl/_rels/workbook.xml.rels", r"<Relationship\b[^>]*calcChain[^>]*/>"),
+    ):
+        if name in parts:
+            parts[name] = re.sub(pattern, "", parts[name].decode("utf-8")).encode("utf-8")
+
+
 def _apply_cells(rows: list, cells: dict, first_row: int) -> list:
     """Writes single cells in the rows ABOVE the data (titles, dates...): {(row, col): value}.
 
@@ -323,6 +339,8 @@ def fill_sheets(template_path, output_path, fills) -> dict:
 
     written = {fill.name: _fill_one(parts, fill) for fill in fills}
     _force_refresh(parts)
+    _drop_calc_chain(parts)
+    order = [name for name in order if name in parts]
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     handle, temp_name = tempfile.mkstemp(suffix=".xlsx", dir=output_path.parent)
