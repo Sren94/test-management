@@ -1,12 +1,12 @@
-"""The whole report: the execution plan (title and last executions), cases, events, defects,
-change requests and important notes of a matrix, each one in its sheet of the Excel template
-(cell by cell, so the charts of the template keep working)."""
+"""The whole report: the execution plan (title, last executions and channels / regions),
+cases, events, defects, change requests and important notes of a matrix, each one in its sheet
+of the Excel template (cell by cell, so the charts of the template keep working)."""
 
 from django.utils import timezone
 
 from .cases_sheet import cases_fill
 from .models import ExportTitles
-from .xlsx_writer import SheetFill, fill_sheets
+from .xlsx_writer import SheetFill, TemplateError, fill_sheets
 
 PLAN_SHEET = "PlanEjecución"
 EVENTS_SHEET = "Bitácora Eventos"
@@ -23,6 +23,11 @@ HISTORY_FIRST_ROW = 23
 HISTORY_ROWS = 5
 HISTORY_FIRST_COLUMN = 2  # C
 
+# Execution plan: the channels / regions of the cases go in column C, rows 33 to 37 (up to 5).
+GROUPS_FIRST_ROW = 33
+GROUPS_COLUMN = 2  # C
+MAX_GROUPS = 5
+
 # Fase | Categoria | Descripción | ID | CP Afectado | Legado | Responsable de solución |
 # Estatus | Fecha Inicio | Fecha Cierre | Tiempo de Solución | ...
 EVENTS_COLUMNS = 14    # ... | Hora Inicio | Hora Fin | Tiempo Total
@@ -38,6 +43,20 @@ FIRST_ROW = 3
 NOTES_FIRST_ROW = 7
 NOTES_COLUMNS = 4
 NOTES_TITLE_COLUMN = 1  # B
+
+TOO_MANY_GROUPS_MESSAGE = "Son más de 5 canales / regiones. Ponte en contacto con el administrador."
+
+
+class ReportBlocked(TemplateError):
+    """The report cannot be made yet. The message tells the person what to do."""
+
+
+def missing_channel_message(count: int) -> str:
+    plural = "s" if count != 1 else ""
+    return (
+        f"Aún hay {count} prueba{plural} sin Canal / Región. "
+        "Llena ese dato en todas las pruebas para continuar."
+    )
 
 
 def event_row(event) -> list:
@@ -125,8 +144,32 @@ def history_row(record) -> list:
     ]
 
 
+def channel_groups(matrix) -> list:
+    """The channels / regions the cases of the matrix belong to (each one once), in the order
+    of the list of the application.
+
+    Raises ReportBlocked when a case has no channel / region yet, or when there are more
+    groups than the sheet has rows for.
+    """
+    from apps.matrix.models import MatrixCase
+
+    cases = matrix.cases.all()
+    missing = cases.filter(channel_region="").count()
+    if missing:
+        raise ReportBlocked(missing_channel_message(missing))
+
+    present = set(cases.values_list("channel_region", flat=True).distinct())
+    known = [value for value, _label in MatrixCase.Channel.choices if value in present]
+    others = sorted(present - set(known))  # a value that is not in the list anymore
+    groups = known + others
+    if len(groups) > MAX_GROUPS:
+        raise ReportBlocked(TOO_MANY_GROUPS_MESSAGE)
+    return groups
+
+
 def plan_fill(matrix, titles) -> SheetFill:
-    """The execution plan sheet: the report title and the last 5 executions (today backwards)."""
+    """The execution plan sheet: the report title, the last 5 executions (today backwards) and
+    the channels / regions of the cases."""
     cells = {PLAN_TITLE_CELL: titles.execution_report_title if titles else ""}
 
     today = timezone.localdate()
@@ -135,6 +178,11 @@ def plan_fill(matrix, titles) -> SheetFill:
     for offset, record in enumerate(records):
         for position, value in enumerate(history_row(record)):
             cells[(HISTORY_FIRST_ROW + offset, HISTORY_FIRST_COLUMN + position)] = value
+
+    groups = channel_groups(matrix)
+    groups += [""] * (MAX_GROUPS - len(groups))  # the rows left over are cleared
+    for offset, group in enumerate(groups):
+        cells[(GROUPS_FIRST_ROW + offset, GROUPS_COLUMN)] = group
 
     return SheetFill(PLAN_SHEET, cells=cells)
 
@@ -157,7 +205,9 @@ def notes_fill(matrix, titles) -> SheetFill:
 
 
 def report_fills(matrix) -> list:
-    """Every sheet of the report, in the order they are written."""
+    """Every sheet of the report, in the order they are written.
+
+    Raises ReportBlocked (before anything is written) when the data is not ready."""
     titles = ExportTitles.objects.filter(matrix=matrix).first()
     events = matrix.events.order_by("-start_date", "pk")
     defects = matrix.defects.order_by("-start_date", "pk")
