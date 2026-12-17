@@ -7,6 +7,7 @@ from .managers_change_requests import MatrixChangeRequestManager
 from .managers_defects import MatrixDefectManager
 from .managers_events import MatrixEventManager
 from .managers_execution_history import MatrixExecutionHistoryManager
+from .managers_execution_passed import MatrixExecutionPassedCaseManager
 from .managers_invoices import MatrixInvoiceManager
 from .managers_notes import MatrixNoteManager
 
@@ -460,6 +461,44 @@ class MatrixExecutionHistory(models.Model):
         start = f"{self.start_time:%H:%M}" if self.start_time else "--:--"
         end = f"{self.end_time:%H:%M}" if self.end_time else "--:--"
         return f"{self.date:%d/%m/%Y} · {start} - {end}"
+
+
+class MatrixExecutionPassedCase(models.Model):
+    """A case (by its NO.) chosen as "passed" in a record of the execution history.
+
+    A case can only be in one record of the matrix (unique matrix + NO.), and it can be taken
+    out of its record to be chosen again. The NO. is saved as text on purpose: importing the
+    cases again deletes and creates them, and the history must keep its data.
+    """
+
+    matrix = models.ForeignKey(
+        Matrix,
+        on_delete=models.PROTECT,
+        related_name="execution_passed_cases",
+        verbose_name="matriz",
+    )
+    record = models.ForeignKey(
+        MatrixExecutionHistory,
+        on_delete=models.CASCADE,
+        related_name="passed_cases",
+        verbose_name="registro",
+    )
+    case_number = models.CharField("NO. del caso", max_length=100)
+
+    objects = MatrixExecutionPassedCaseManager()
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "caso pasado del historial"
+        verbose_name_plural = "casos pasados del historial"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["matrix", "case_number"], name="unique_passed_case_per_matrix"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.case_number} · registro {self.record_id}"
 
 
 class MatrixInvoice(models.Model):

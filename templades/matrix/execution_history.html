@@ -43,7 +43,9 @@
     <div id="eh-root"
          {% if can_edit %}data-editable="1"
          data-create-url="{% url 'matrix:execution_history_create' project_id=project.pk pk=matrix.pk %}"
-         data-update-url="{% url 'matrix:execution_history_update' project_id=project.pk pk=matrix.pk record_pk=0 %}"{% endif %}></div>
+         data-update-url="{% url 'matrix:execution_history_update' project_id=project.pk pk=matrix.pk record_pk=0 %}"
+         data-passed-add-url="{% url 'matrix:execution_history_passed_add' project_id=project.pk pk=matrix.pk record_pk=0 %}"
+         data-passed-remove-url="{% url 'matrix:execution_history_passed_remove' project_id=project.pk pk=matrix.pk record_pk=0 %}"{% endif %}></div>
     <noscript><p class="muted">Activa JavaScript para ver y editar el historial.</p></noscript>
   </section>
   {{ execution_history_data|json_script:"execution-history-data" }}

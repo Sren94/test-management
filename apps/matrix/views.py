@@ -34,6 +34,7 @@ from .models import (
     MatrixDefect,
     MatrixEvent,
     MatrixExecutionHistory,
+    MatrixExecutionPassedCase,
     MatrixInvoice,
     MatrixNote,
     MatrixSupply,
@@ -769,7 +770,11 @@ class MatrixExecutionHistoryView(MatrixAccessMixin, TemplateView):
     """The test execution history of the matrix. Who can see the project reads it; only who
     can manage it (active project and matrix) creates and edits the records. It does not depend
     on the cases of the matrix. All the records are shown (no filters); the total of each one
-    is worked out by the page from its two times."""
+    is worked out by the page from its two times.
+
+    Each record also has its "cases passed": the cases (by NO.) that were passed in that
+    execution. The selector offers the cases with the PASSED status; the page hides the ones
+    already chosen in another record (and the server checks it again)."""
 
     template_name = "matrix/execution_history.html"
     require_manage = False
@@ -777,12 +782,25 @@ class MatrixExecutionHistoryView(MatrixAccessMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         matrix = self.get_matrix()
+        passed_cases = (
+            MatrixCase.objects.of_matrix(matrix)
+            .filter(status=MatrixCase.Status.PASSED)
+            .exclude(number="")
+            .order_by("position")
+            .values("number", "name")
+        )
         context.update(
             matrix=matrix,
             matrix_tab="execution_history",
             can_edit=self.can_manage and matrix.is_active,
             execution_history_data={
                 "records": MatrixExecutionHistory.objects.viewer_data(matrix),
+                "options": {
+                    "cases": [
+                        {"number": case["number"], "name": clean_text(case["name"])}
+                        for case in passed_cases
+                    ],
+                },
             },
         )
         return context
@@ -840,6 +858,41 @@ class ExecutionHistoryUpdateView(ExecutionHistoryEndpoint):
         return JsonResponse(
             {"ok": True, "value": execution_history_value(form.cleaned_data[field])}
         )
+
+
+class ExecutionHistoryPassedAddView(ExecutionHistoryEndpoint):
+    """Chooses a passed case (sent as "number") in a record. The case must have the PASSED
+    status, and it can only be in one record of the matrix."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        record = get_object_or_404(
+            MatrixExecutionHistory.objects.of_matrix(matrix), pk=kwargs["record_pk"]
+        )
+        number = (request.POST.get("number") or "").strip()
+        is_passed = bool(number) and (
+            MatrixCase.objects.of_matrix(matrix)
+            .filter(number=number, status=MatrixCase.Status.PASSED)
+            .exists()
+        )
+        if not is_passed:
+            return fail("Ese caso no está en estatus Pasado.")
+        if not MatrixExecutionPassedCase.objects.assign(record, number):
+            return fail("Ese caso ya está en otro registro del historial.", status=409)
+        return JsonResponse({"ok": True})
+
+
+class ExecutionHistoryPassedRemoveView(ExecutionHistoryEndpoint):
+    """Takes a case out of a record (sent as "number"), so it can be chosen again."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+        record = get_object_or_404(
+            MatrixExecutionHistory.objects.of_matrix(matrix), pk=kwargs["record_pk"]
+        )
+        number = (request.POST.get("number") or "").strip()
+        MatrixExecutionPassedCase.objects.unassign(record, number)
+        return JsonResponse({"ok": True})
 
 
 # --- invoices ("Facturas"): its own page and its autosave endpoints ---------------

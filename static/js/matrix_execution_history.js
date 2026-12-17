@@ -2,12 +2,14 @@
   "use strict";
 
   // [key, label, kind]
-  // kind: "date", "time" (HH:MM, 24 hours) or "total" (worked out by the page, never saved)
+  // kind: "date", "time" (HH:MM, 24 hours), "total" (worked out by the page, never saved)
+  // or "passed" (the cases passed in that execution, chosen from a small panel)
   const FIELDS = [
     ["date", "Fecha", "date"],
     ["start_time", "Hora Inicio", "time"],
     ["end_time", "Hora Fin", "time"],
     ["total", "Total", "total"],
+    ["passed", "Casos pasados", "passed"],
   ];
   const SAVE_DELAY = 300; // ms after the last key
   const COLUMNS = FIELDS.length;
@@ -91,8 +93,14 @@
 
   function mount(root, config) {
     const editable = Boolean(config.editable);
+    const options = config.options || { cases: [] };
+    const caseNames = new Map((options.cases || []).map((item) => [item.number, item.name]));
     let counter = 0;
-    let records = (config.records || []).map((item) => ({ ...item, uid: ++counter }));
+    let records = (config.records || []).map((item) => ({
+      ...item,
+      passed: item.passed || [],
+      uid: ++counter,
+    }));
     let chain = Promise.resolve();
     const timers = new Map(); // "uid:field" -> timer
 
@@ -119,11 +127,43 @@
       count.textContent = total + " registro" + (total === 1 ? "" : "s");
     }
 
+    // --- passed cases: the chips of a row ---------------------------------------
+    function chipsHtml(item) {
+      return item.passed
+        .map((number) => {
+          const name = caseNames.get(number);
+          const title = name ? number + " · " + name : number;
+          return (
+            '<span class="eh-chip" title="' + esc(title) + '"><span class="eh-chip-no">' + esc(number) + "</span>" +
+            (editable
+              ? '<button type="button" class="eh-chip-x" data-no="' + esc(number) + '" aria-label="Quitar el caso ' + esc(number) + '">×</button>'
+              : "") +
+            "</span>"
+          );
+        })
+        .join("");
+    }
+
+    function passedInner(item) {
+      const chips = chipsHtml(item);
+      if (!editable) return chips || '<span class="eh-none">—</span>';
+      return chips;
+    }
+
     // --- rows ----------------------------------------------------------------
     function cellHtml(item, [key, label, kind]) {
       const attrs = ' data-label="' + esc(label) + '" class="eh-c-' + key + '"';
       if (kind === "total") {
         return "<td" + attrs + '><div class="eh-total">' + (totalOf(item.start_time, item.end_time) || "—") + "</div></td>";
+      }
+      if (kind === "passed") {
+        return (
+          "<td" + attrs + '><div class="eh-passed"><span class="eh-chips">' + passedInner(item) + "</span>" +
+          (editable
+            ? '<button type="button" class="eh-pick" aria-haspopup="dialog" aria-expanded="false">+ Agregar</button>'
+            : "") +
+          "</div></td>"
+        );
       }
       const value = item[key] || "";
       if (!editable) {
@@ -177,14 +217,21 @@
       if (cell) cell.textContent = totalOf(item.start_time, item.end_time) || "—";
     }
 
+    // Only the chips are redrawn (the "+ Agregar" button stays, the panel hangs from it).
+    function refreshPassed(item) {
+      const row = rowOf(item);
+      const chips = row && row.querySelector(".eh-chips");
+      if (chips) chips.innerHTML = passedInner(item);
+    }
+
     // The + adds one row at the end. It is not saved until something is written in it.
     function addRecord() {
-      let draft = records.find((item) => item.id === null && !hasText(item));
+      let draft = records.find((item) => item.id === null && !hasText(item) && !item.passed.length);
       if (draft) {
         focusRow(draft);
         return;
       }
-      draft = { id: null, uid: ++counter, date: localToday(), start_time: "", end_time: "" };
+      draft = { id: null, uid: ++counter, date: localToday(), start_time: "", end_time: "", passed: [] };
       records.push(draft);
       const empty = tbody.querySelector(".eh-empty-row");
       if (empty) empty.remove();
@@ -250,6 +297,162 @@
     }
 
     if (editable) {
+      // --- the panel to choose the passed cases (one for the whole table) -----------
+      const panel = document.createElement("div");
+      panel.className = "eh-panel";
+      panel.hidden = true;
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", "Casos pasados");
+      panel.innerHTML =
+        '<input type="search" class="eh-panel-search" placeholder="Buscar caso…" aria-label="Buscar caso" autocomplete="off">' +
+        '<div class="eh-panel-list"></div>' +
+        '<p class="eh-panel-empty" hidden></p>' +
+        '<p class="eh-panel-error" role="alert" hidden></p>';
+      document.body.appendChild(panel);
+      const panelSearch = panel.querySelector(".eh-panel-search");
+      const panelList = panel.querySelector(".eh-panel-list");
+      const panelEmpty = panel.querySelector(".eh-panel-empty");
+      const panelErrorEl = panel.querySelector(".eh-panel-error");
+      let panelItem = null;
+      let panelTrigger = null;
+
+      function panelError(message) {
+        panelErrorEl.textContent = message || "";
+        panelErrorEl.hidden = !message;
+      }
+
+      // The cases the record can choose: the passed ones that no other record has taken.
+      function renderPanelList() {
+        const item = panelItem;
+        if (!item) return;
+        const taken = new Set();
+        records.forEach((other) => {
+          if (other !== item) other.passed.forEach((number) => taken.add(number));
+        });
+        const list = (options.cases || []).filter(
+          (option) => !taken.has(option.number) || item.passed.includes(option.number)
+        );
+        item.passed.forEach((number) => {
+          if (!caseNames.has(number)) list.unshift({ number, name: "" }); // no longer passed, still chosen
+        });
+        const query = panelSearch.value.trim().toLowerCase();
+        const shown = query
+          ? list.filter((option) => (option.number + " " + option.name).toLowerCase().includes(query))
+          : list;
+        panelList.innerHTML = shown
+          .map((option) => {
+            const title = option.name ? option.number + " · " + option.name : option.number;
+            return (
+              '<label class="eh-opt" title="' + esc(title) + '">' +
+              '<input type="checkbox" value="' + esc(option.number) + '"' + (item.passed.includes(option.number) ? " checked" : "") + ">" +
+              '<span class="eh-opt-no">' + esc(option.number) + "</span>" +
+              '<span class="eh-opt-name">' + esc(option.name) + "</span></label>"
+            );
+          })
+          .join("");
+        panelEmpty.hidden = shown.length > 0;
+        panelEmpty.textContent = list.length ? "Sin resultados." : "No hay casos pasados disponibles.";
+        place();
+      }
+
+      function place() {
+        if (panel.hidden || !panelTrigger) return;
+        const rect = panelTrigger.getBoundingClientRect();
+        const width = Math.min(300, window.innerWidth - 16);
+        panel.style.width = width + "px";
+        panel.style.left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8) + "px";
+        const height = panel.offsetHeight;
+        let top = rect.bottom + 4;
+        if (top + height > window.innerHeight - 8 && rect.top - height - 4 > 8) top = rect.top - height - 4;
+        panel.style.top = Math.max(8, top) + "px";
+      }
+
+      function openPanel(item, trigger) {
+        if (panelTrigger) panelTrigger.setAttribute("aria-expanded", "false");
+        panelItem = item;
+        panelTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        panelSearch.value = "";
+        panelError("");
+        panel.hidden = false;
+        renderPanelList();
+        panelSearch.focus();
+      }
+
+      function closePanel(returnFocus) {
+        if (panel.hidden) return;
+        panel.hidden = true;
+        if (panelTrigger) {
+          panelTrigger.setAttribute("aria-expanded", "false");
+          if (returnFocus) panelTrigger.focus();
+        }
+        panelItem = null;
+        panelTrigger = null;
+      }
+
+      // Choose (on) or take out (off) a case. The page answers at once; if the server
+      // refuses, the change is undone and the panel says why.
+      function togglePassed(item, number, on) {
+        if (on === item.passed.includes(number)) return;
+        item.passed = on ? [...item.passed, number] : item.passed.filter((value) => value !== number);
+        refreshPassed(item);
+
+        chain = chain.then(async () => {
+          try {
+            if (item.id === null) {
+              const data = await post(config.createUrl, { field: "date", value: item.date });
+              item.id = data.id; // the record is created with the first case chosen
+            }
+            await post(config.passedUrl(on ? "add" : "remove", item.id), { number });
+          } catch (error) {
+            item.passed = on ? item.passed.filter((value) => value !== number) : [...item.passed, number];
+            refreshPassed(item);
+            if (panelItem === item) {
+              renderPanelList();
+              panelError(error instanceof TypeError ? "Error de red: no se guardó." : error.message);
+            }
+          }
+        });
+      }
+
+      panelSearch.addEventListener("input", renderPanelList);
+      panelList.addEventListener("change", (event) => {
+        const box = event.target.closest('input[type="checkbox"]');
+        if (!box || !panelItem) return;
+        panelError("");
+        togglePassed(panelItem, box.value, box.checked);
+      });
+      document.addEventListener("mousedown", (event) => {
+        if (panel.hidden) return;
+        if (panel.contains(event.target) || (panelTrigger && panelTrigger.contains(event.target))) return;
+        closePanel(false);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !panel.hidden) closePanel(true);
+      });
+      window.addEventListener("resize", place);
+      window.addEventListener("scroll", place, true);
+
+      tbody.addEventListener("click", (event) => {
+        const remove = event.target.closest(".eh-chip-x");
+        if (remove) {
+          const item = recordOf(remove);
+          if (item) {
+            togglePassed(item, remove.dataset.no, false);
+            if (panelItem === item) renderPanelList();
+          }
+          return;
+        }
+        const pick = event.target.closest(".eh-pick");
+        if (pick) {
+          const item = recordOf(pick);
+          if (!item) return;
+          if (panelItem === item && !panel.hidden) closePanel(false);
+          else openPanel(item, pick);
+        }
+      });
+
+      // --- dates and times ------------------------------------------------------
       tbody.addEventListener("input", (event) => {
         const element = event.target.closest("[data-f]");
         const item = element && recordOf(element);
@@ -316,11 +519,16 @@
     if (!root || !data) return;
     const parsed = JSON.parse(data.textContent);
     const template = root.dataset.updateUrl || "";
+    const addTemplate = root.dataset.passedAddUrl || "";
+    const removeTemplate = root.dataset.passedRemoveUrl || "";
     mount(root, {
       records: parsed.records,
+      options: parsed.options,
       editable: root.hasAttribute("data-editable"),
       createUrl: root.dataset.createUrl,
       updateUrl: (id) => template.replace("/execution-history/0/update/", "/execution-history/" + id + "/update/"),
+      passedUrl: (action, id) =>
+        (action === "add" ? addTemplate : removeTemplate).replace("/execution-history/0/", "/execution-history/" + id + "/"),
     });
   }
 
