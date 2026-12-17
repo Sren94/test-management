@@ -16,6 +16,11 @@ urlpatterns = [
         name="title_update",
     ),
     path(
+        "matrices/<int:pk>/check/",
+        views.CheckExcelView.as_view(),
+        name="check",
+    ),
+    path(
         "matrices/<int:pk>/download/",
         views.DownloadExcelView.as_view(),
         name="download",

@@ -12,13 +12,14 @@ from apps.matrix.views import MatrixAccessMixin
 
 from .forms import titles_field_form
 from .managers import TITLE_FIELDS
-from .matrix_report import write_report
+from .matrix_report import ReportBlocked, channel_groups, write_report
 from .models import ExportTitles
 from .xlsx_writer import TemplateError
 
 TEMPLATE_NAME = "Plantilla.xlsx"  # lives in MEDIA_ROOT; it is only read, never modified
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 FILENAME_PREFIX = "Reporte_De_Ejecucion"
+TEXT_CONTENT_TYPE = "text/plain; charset=utf-8"
 
 
 def safe_filename_part(text: str) -> str:
@@ -72,6 +73,21 @@ class TitleUpdateView(MatrixAccessMixin, View):
         return JsonResponse({"ok": True})
 
 
+class CheckExcelView(MatrixAccessMixin, View):
+    """Tells the page if the report can be made, BEFORE the download starts. When it cannot,
+    the message is shown to the person in a pop-up."""
+
+    require_manage = False  # exporting only needs to see the project
+
+    def get(self, request, *args, **kwargs):
+        matrix = self.get_matrix()
+        try:
+            channel_groups(matrix)
+        except ReportBlocked as error:
+            return JsonResponse({"ok": False, "message": str(error)})
+        return JsonResponse({"ok": True})
+
+
 class DownloadExcelView(MatrixAccessMixin, View):
     """Copy of the template filled with the matrix data; downloaded, never stored."""
 
@@ -88,11 +104,14 @@ class DownloadExcelView(MatrixAccessMixin, View):
             output = Path(folder) / filename
             try:
                 write_report(matrix, template, output)
+            except ReportBlocked as error:
+                # the page checks this before downloading; this is only for a direct visit
+                return HttpResponse(str(error), status=409, content_type=TEXT_CONTENT_TYPE)
             except TemplateError as error:
                 return HttpResponse(
                     f"No se pudo generar el Excel: {error}",
                     status=500,
-                    content_type="text/plain; charset=utf-8",
+                    content_type=TEXT_CONTENT_TYPE,
                 )
             content = output.read_bytes()
 

@@ -11,7 +11,8 @@
 
 <dialog id="ex-modal" class="ex-modal" aria-labelledby="ex-title"
         data-titles-url="{% url 'exports:titles' project_id=project.pk pk=matrix.pk %}"
-        data-update-url="{% url 'exports:title_update' project_id=project.pk pk=matrix.pk %}">
+        data-update-url="{% url 'exports:title_update' project_id=project.pk pk=matrix.pk %}"
+        data-check-url="{% url 'exports:check' project_id=project.pk pk=matrix.pk %}">
   <div class="ex-box">
     <header class="ex-head">
       <span class="ex-head-icon" aria-hidden="true">
@@ -59,6 +60,15 @@
            href="{% url 'exports:download' project_id=project.pk pk=matrix.pk %}">Descargar Excel</a>
       </div>
     </footer>
+  </div>
+</dialog>
+
+<dialog id="ex-alert" class="ex-alert" aria-labelledby="ex-alert-title" aria-describedby="ex-alert-text">
+  <div class="ex-alert-box">
+    <span class="ex-alert-icon" aria-hidden="true">!</span>
+    <h2 class="ex-alert-title" id="ex-alert-title">No se puede generar el Excel</h2>
+    <p class="ex-alert-text" id="ex-alert-text"></p>
+    <button type="button" class="ex-btn ex-btn--primary" id="ex-alert-ok">Entendido</button>
   </div>
 </dialog>
 

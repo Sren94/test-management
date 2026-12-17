@@ -7,7 +7,11 @@
 
   const titlesUrl = modal.dataset.titlesUrl;
   const updateUrl = modal.dataset.updateUrl;
+  const checkUrl = modal.dataset.checkUrl;
   const statusEl = document.getElementById("ex-status");
+  const downloadLink = document.getElementById("ex-download");
+  const alertBox = document.getElementById("ex-alert");
+  const alertText = document.getElementById("ex-alert-text");
   const inputs = Array.from(modal.querySelectorAll("[data-ex-field]"));
 
   const DEBOUNCE_MS = 300;
@@ -15,6 +19,7 @@
   const lastSaved = new Map();   // input -> last value known by the server
   let chain = Promise.resolve(); // saves run one after another
   let pending = 0;
+  let checking = false;
 
   function getCookie(name) {
     const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
@@ -122,6 +127,78 @@
   inputs.forEach(function (input) {
     input.addEventListener("input", function () { schedule(input); });
     input.addEventListener("focusout", function () { flush(input); });
+  });
+
+  // ---- download: first ask the server if the report can be made ------------
+  function showAlert(message) {
+    alertText.textContent = message;
+    if (typeof alertBox.showModal === "function") {
+      alertBox.showModal();
+    } else {
+      alertBox.setAttribute("open", "");
+    }
+  }
+
+  function closeAlert() {
+    if (typeof alertBox.close === "function") {
+      alertBox.close();
+    } else {
+      alertBox.removeAttribute("open");
+      downloadLink.focus();
+    }
+  }
+
+  function setBusy(busy) {
+    checking = busy;
+    downloadLink.classList.toggle("is-busy", busy);
+    if (busy) downloadLink.setAttribute("aria-disabled", "true");
+    else downloadLink.removeAttribute("aria-disabled");
+  }
+
+  function download(event) {
+    event.preventDefault();
+    if (checking) return;
+    setBusy(true);
+    setStatus("Verificando…");
+    flushAll(); // the titles being typed are saved before the Excel is made
+
+    chain
+      .then(function () {
+        return fetch(checkUrl, {
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        });
+      })
+      .then(function (response) {
+        if (!response.ok) throw new Error("check");
+        return response.json();
+      })
+      .then(function (data) {
+        setStatus("");
+        if (data.ok) {
+          window.location.href = downloadLink.href; // the file is downloaded, the page stays
+        } else {
+          showAlert(data.message || "No se puede generar el Excel todavía.");
+        }
+      })
+      .catch(function () {
+        setStatus("No se pudo verificar. Inténtalo de nuevo.", "error");
+      })
+      .then(function () {
+        setBusy(false);
+      });
+  }
+
+  downloadLink.addEventListener("click", download);
+
+  alertBox.addEventListener("click", function (event) {
+    // click on the backdrop (the dialog itself) or on the button
+    if (event.target === alertBox || event.target.closest("#ex-alert-ok")) {
+      closeAlert();
+    }
+  });
+  alertBox.addEventListener("close", function () {
+    downloadLink.focus();
   });
 
   // ---- open / close -------------------------------------------------------
