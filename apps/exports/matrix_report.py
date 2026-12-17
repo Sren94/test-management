@@ -1,6 +1,6 @@
-"""The whole report: cases, events, defects, change requests and important notes of a matrix,
-each one in its sheet of the Excel template (cell by cell, so the charts of the template keep
-working)."""
+"""The whole report: the execution plan title, cases, events, defects, change requests and
+important notes of a matrix, each one in its sheet of the Excel template (cell by cell, so the
+charts of the template keep working)."""
 
 from django.utils import timezone
 
@@ -8,10 +8,14 @@ from .cases_sheet import cases_fill
 from .models import ExportTitles
 from .xlsx_writer import SheetFill, fill_sheets
 
+PLAN_SHEET = "PlanEjecución"
 EVENTS_SHEET = "Bitácora Eventos"
 DEFECTS_SHEET = "Defectos"
 CHANGE_REQUESTS_SHEET = "Change Request"
 NOTES_SHEET = "Notas importantes"
+
+# Execution plan: the title goes in B2 (rows 2 to 4 and columns B to W are merged there).
+PLAN_TITLE_CELL = (2, 1)
 
 # Fase | Categoria | Descripción | ID | CP Afectado | Legado | Responsable de solución |
 # Estatus | Fecha Inicio | Fecha Cierre | Tiempo de Solución | ...
@@ -87,9 +91,16 @@ def note_row(note) -> list:
     return [None, note.important_notes, note.next_steps, note.responsible]
 
 
-def notes_fill(matrix) -> SheetFill:
+def plan_fill(titles) -> SheetFill:
+    """The execution report title, in the merged block B2 of the execution plan sheet."""
+    return SheetFill(
+        PLAN_SHEET,
+        cells={PLAN_TITLE_CELL: titles.execution_report_title if titles else ""},
+    )
+
+
+def notes_fill(matrix, titles) -> SheetFill:
     """Only the notes of TODAY, plus today's date and the titles in the merged cells above."""
-    titles = ExportTitles.objects.filter(matrix=matrix).first()
     today = timezone.localdate()
     notes = matrix.notes.filter(date=today).order_by("-pk")
     return SheetFill(
@@ -107,10 +118,12 @@ def notes_fill(matrix) -> SheetFill:
 
 def report_fills(matrix) -> list:
     """Every sheet of the report, in the order they are written."""
+    titles = ExportTitles.objects.filter(matrix=matrix).first()
     events = matrix.events.order_by("-start_date", "pk")
     defects = matrix.defects.order_by("-start_date", "pk")
     changes = matrix.change_requests.order_by("-start_date", "pk")
     return [
+        plan_fill(titles),
         cases_fill(matrix),
         SheetFill(
             EVENTS_SHEET,
@@ -130,7 +143,7 @@ def report_fills(matrix) -> list:
             columns=CHANGE_REQUESTS_COLUMNS,
             first_row=FIRST_ROW,
         ),
-        notes_fill(matrix),
+        notes_fill(matrix, titles),
     ]
 
 

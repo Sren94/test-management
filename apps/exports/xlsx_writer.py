@@ -228,7 +228,8 @@ class SheetFill:
     the row just above `first_row`.
 
     cells: single cells ABOVE the data, {(row, col): value} with row 1-based and col 0-based
-    (B3 is (3, 1)). Used for titles and dates; the merges of the template are kept.
+    (B3 is (3, 1)). Used for titles and dates; the merges of the template are kept. A fill
+    with only `cells` (no rows and no columns) changes just those cells of the sheet.
     """
 
     name: str
@@ -246,6 +247,14 @@ def _fill_one(parts: dict, fill: SheetFill) -> int:
     if not data:
         raise TemplateError(f'The sheet "{fill.name}" has no data section.')
     old_rows = _ROW.findall(data.group(1) or "")
+
+    if not fill.rows and not fill.columns:
+        # only single cells (titles): nothing else of the sheet is touched, tables included
+        rows = _apply_cells(old_rows, fill.cells, 10**7)
+        parts[sheet_part] = (
+            sheet_xml[: data.start()] + "<sheetData>" + "".join(rows) + "</sheetData>" + sheet_xml[data.end():]
+        ).encode("utf-8")
+        return 0
 
     ncols = max(max((len(row) for row in fill.rows), default=0), fill.columns, 1)
     data_last = fill.first_row + len(fill.rows) - 1  # < first_row when there are no rows
