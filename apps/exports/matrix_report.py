@@ -1,11 +1,14 @@
-"""The whole report: the execution plan (title, last executions and channels / regions),
-cases, events, defects, change requests and important notes of a matrix, each one in its sheet
-of the Excel template (cell by cell, so the charts of the template keep working)."""
+"""The whole report: the execution plan (title, events and defects by legacy, last executions
+and channels / regions), cases, events, defects, change requests and important notes of a
+matrix, each one in its sheet of the Excel template (cell by cell, so the charts of the
+template keep working)."""
+
+import re
 
 from django.utils import timezone
 
 from .cases_sheet import cases_fill
-from .models import ExportTitles
+from .models import ExportDefectsByLegacy, ExportEventsByLegacy, ExportTitles
 from .xlsx_writer import SheetFill, TemplateError, fill_sheets
 
 PLAN_SHEET = "PlanEjecución"
@@ -16,6 +19,13 @@ NOTES_SHEET = "Notas importantes"
 
 # Execution plan: the title goes in B2 (rows 2 to 4 and columns B to W are merged there).
 PLAN_TITLE_CELL = (2, 1)
+
+# Execution plan: the two "by legacy" tables go in rows 12 to 15 (one row per legacy, in the
+# order of the modal). Defects: R = Legado, S = # Defectos, T = # Días Atención.
+# Events: W = Legado, X = # Eventos, Y = # Hrs:M.
+LEGACY_FIRST_ROW = 12
+DEFECTS_BY_LEGACY_FIRST_COLUMN = 17  # R
+EVENTS_BY_LEGACY_FIRST_COLUMN = 22   # W
 
 # Execution plan: the last executions go in rows 23 to 27, columns C to F:
 # Fecha | Hora inicio | Hora fin | Total. The most recent one (today's, if any) goes first.
@@ -45,6 +55,8 @@ NOTES_COLUMNS = 4
 NOTES_TITLE_COLUMN = 1  # B
 
 TOO_MANY_GROUPS_MESSAGE = "Son más de 5 canales / regiones. Ponte en contacto con el administrador."
+
+_HOURS = re.compile(r"^(\d{1,3}):([0-5]\d)$")
 
 
 class ReportBlocked(TemplateError):
@@ -144,6 +156,53 @@ def history_row(record) -> list:
     ]
 
 
+def time_value(text):
+    """"HH:MM" as an Excel time (a fraction of a day: "06:00" -> 0.25, "36:00" -> 1.5).
+
+    It is a real time, not a text, so the charts and the sums of the template can use it; the
+    template's own cell format decides how it looks. Anything that is not HH:MM is returned
+    as it is.
+    """
+    match = _HOURS.match(str(text or "").strip())
+    if not match:
+        return text
+    return (int(match.group(1)) * 60 + int(match.group(2))) / 1440
+
+
+def legacy_cells(matrix) -> dict:
+    """The "Defectos por legado" and "Eventos por legado" tables of the modal, as cells of the
+    execution plan: {(row, col): value}. The 4 rows of each table are always written; a row
+    that was never edited goes with its default values.
+
+    Counts and days go as numbers, the hours of the events as an Excel time, and an empty
+    legacy clears its cell.
+    """
+    tables = (
+        (
+            ExportDefectsByLegacy.objects.viewer_data(matrix),
+            DEFECTS_BY_LEGACY_FIRST_COLUMN,
+            ("legacy", "defects_count", "days_attended"),
+        ),
+        (
+            ExportEventsByLegacy.objects.viewer_data(matrix),
+            EVENTS_BY_LEGACY_FIRST_COLUMN,
+            ("legacy", "events_count", "hours"),
+        ),
+    )
+
+    cells = {}
+    for rows, first_column, names in tables:
+        for offset, row in enumerate(rows):
+            for position, name in enumerate(names):
+                value = row[name]
+                if name == "days_attended":
+                    value = int(value) if str(value).isdigit() else value
+                elif name == "hours":
+                    value = time_value(value)
+                cells[(LEGACY_FIRST_ROW + offset, first_column + position)] = value
+    return cells
+
+
 def channel_groups(matrix) -> list:
     """The channels / regions the cases of the matrix belong to (each one once), in the order
     of the list of the application.
@@ -168,9 +227,10 @@ def channel_groups(matrix) -> list:
 
 
 def plan_fill(matrix, titles) -> SheetFill:
-    """The execution plan sheet: the report title, the last 5 executions (today backwards) and
-    the channels / regions of the cases."""
+    """The execution plan sheet: the report title, the events and defects by legacy, the last
+    5 executions (today backwards) and the channels / regions of the cases."""
     cells = {PLAN_TITLE_CELL: titles.execution_report_title if titles else ""}
+    cells.update(legacy_cells(matrix))
 
     today = timezone.localdate()
     records = list(matrix.execution_history.filter(date__lte=today).order_by("-date", "-pk")[:HISTORY_ROWS])
