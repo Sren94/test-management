@@ -1,0 +1,13 @@
+# {$DOMAIN} comes from the .env file. Use http://localhost to test without HTTPS.
+{$DOMAIN} {
+	encode gzip zstd
+
+	# CSS and JS: Caddy reads them straight from the shared volume
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	# Everything else goes to the Django app. "media" is NOT served on purpose.
+	reverse_proxy web:8000
+}
