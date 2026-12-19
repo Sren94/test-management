@@ -123,6 +123,10 @@
   color: #6b7280;
 }
 
+.ex-section--spaced {
+  margin-top: 1.5rem;
+}
+
 .ex-field + .ex-field {
   margin-top: .9rem;
 }
@@ -147,6 +151,10 @@
   transition: border-color .15s, box-shadow .15s;
 }
 
+.ex-input[hidden] {
+  display: none;
+}
+
 .ex-input::placeholder {
   color: #9ca3af;
 }
@@ -165,6 +173,64 @@
 .ex-input.is-invalid {
   border-color: #dc2626;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
+
+/* ----- the two "by legacy" tables ----- */
+.ex-tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+@media (max-width: 44rem) {
+  .ex-tables {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ex-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid #cfe5d8;
+  border-radius: .5rem;
+  overflow: hidden;
+  table-layout: fixed;
+}
+
+.ex-caption {
+  margin-bottom: .4rem;
+  text-align: left;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.ex-table th {
+  padding: .45rem .6rem;
+  background: var(--ex-green);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.ex-table th:first-child {
+  width: 40%;
+}
+
+.ex-table td {
+  padding: .35rem .4rem;
+  vertical-align: top;
+  border-top: 1px solid #e5efe9;
+}
+
+.ex-table .ex-input {
+  padding: .35rem .5rem;
+}
+
+.ex-table .ex-select + .ex-input {
+  margin-top: .3rem;
 }
 
 .ex-hint {

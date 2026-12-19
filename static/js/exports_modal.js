@@ -7,12 +7,44 @@
 
   const titlesUrl = modal.dataset.titlesUrl;
   const updateUrl = modal.dataset.updateUrl;
+  const legacyUrlTemplate = modal.dataset.legacyUrl; // ".../legacy/TABLE/0/update/"
   const checkUrl = modal.dataset.checkUrl;
   const statusEl = document.getElementById("ex-status");
   const downloadLink = document.getElementById("ex-download");
   const alertBox = document.getElementById("ex-alert");
   const alertText = document.getElementById("ex-alert-text");
-  const inputs = Array.from(modal.querySelectorAll("[data-ex-field]"));
+
+  // the three titles (they are in the HTML) and the cells of the two "by legacy" tables
+  // (they are built every time the modal opens)
+  const titleInputs = Array.from(modal.querySelectorAll("[data-ex-field]"));
+  let legacyInputs = [];
+  let legacyOptions = [];
+
+  const OTHER = "__other__";
+
+  // what each "by legacy" table shows: its body, the key of the server data and its columns
+  const TABLES = {
+    events: {
+      body: "ex-events-body",
+      key: "events_by_legacy",
+      label: "Eventos por legado",
+      fields: [
+        { name: "legacy", label: "Legado" },
+        { name: "events_count", label: "# Eventos", max: 9, placeholder: "0", numeric: true },
+        { name: "hours", label: "# Hrs:M", max: 6, placeholder: "00:00" },
+      ],
+    },
+    defects: {
+      body: "ex-defects-body",
+      key: "defects_by_legacy",
+      label: "Defectos por legado",
+      fields: [
+        { name: "legacy", label: "Legado" },
+        { name: "defects_count", label: "# Defectos", max: 9, placeholder: "0", numeric: true },
+        { name: "days_attended", label: "# Días Atención", max: 5, placeholder: "0", numeric: true },
+      ],
+    },
+  };
 
   const DEBOUNCE_MS = 300;
   const timers = new Map();      // input -> debounce timer
@@ -20,6 +52,11 @@
   let chain = Promise.resolve(); // saves run one after another
   let pending = 0;
   let checking = false;
+  let lastError = "";
+
+  function allInputs() {
+    return titleInputs.concat(legacyInputs);
+  }
 
   function getCookie(name) {
     const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
@@ -31,20 +68,137 @@
     statusEl.classList.toggle("is-error", kind === "error");
   }
 
+  // the legacy cell has a list and a text box: the red mark goes on both
+  function visuals(input) {
+    return input._select ? [input, input._select] : [input];
+  }
+
   function markInvalid(input, message) {
-    input.classList.add("is-invalid");
-    input.title = message || "No se pudo guardar";
+    visuals(input).forEach(function (el) {
+      el.classList.add("is-invalid");
+      el.title = message || "No se pudo guardar";
+    });
   }
 
   function clearInvalid(input) {
-    input.classList.remove("is-invalid");
-    input.removeAttribute("title");
+    visuals(input).forEach(function (el) {
+      el.classList.remove("is-invalid");
+      el.removeAttribute("title");
+    });
+  }
+
+  // ---- "by legacy" tables -----------------------------------------------------
+  // the list shows the value if it is one of the options; otherwise "Otro…" and the text box
+  function syncSelect(input) {
+    const select = input._select;
+    if (!select) return;
+    const value = input.value.trim();
+    const known = legacyOptions.indexOf(value) !== -1;
+    select.value = known ? value : OTHER;
+    input.hidden = known;
+  }
+
+  function buildLegacyCell(input, row, canEdit) {
+    const select = document.createElement("select");
+    select.className = "ex-input ex-select";
+    select.setAttribute("aria-label", "Legado, fila " + row.slot);
+    select.disabled = !canEdit;
+
+    legacyOptions.concat([OTHER]).forEach(function (option) {
+      const el = document.createElement("option");
+      el.value = option;
+      el.textContent = option === OTHER ? "Otro…" : option;
+      select.appendChild(el);
+    });
+
+    input._select = select;
+    input.hidden = true;
+    syncSelect(input);
+
+    select.addEventListener("change", function () {
+      clearInvalid(input);
+      if (select.value === OTHER) {
+        input.hidden = false;
+        input.value = "";
+        input.focus();
+      } else {
+        input.hidden = true;
+        input.value = select.value;
+        flush(input);
+      }
+    });
+    return select;
+  }
+
+  function buildRow(tableName, config, row, canEdit) {
+    const tr = document.createElement("tr");
+
+    config.fields.forEach(function (field) {
+      const td = document.createElement("td");
+      const input = document.createElement("input");
+      const value = String(row[field.name] == null ? "" : row[field.name]);
+
+      input.type = "text";
+      input.className = "ex-input ex-cell";
+      input.autocomplete = "off";
+      input.maxLength = field.name === "legacy" ? 50 : field.max;
+      if (field.placeholder) input.placeholder = field.placeholder;
+      if (field.numeric) input.inputMode = "numeric";
+      input.setAttribute("aria-label", field.label + ", fila " + row.slot);
+      input.dataset.exTable = tableName;
+      input.dataset.exSlot = String(row.slot);
+      input.dataset.exField = field.name;
+      input.value = value;
+      input.disabled = !canEdit;
+      lastSaved.set(input, value.trim());
+
+      input.addEventListener("input", function () { schedule(input); });
+      input.addEventListener("focusout", function () { flush(input); });
+
+      if (field.name === "legacy") {
+        td.appendChild(buildLegacyCell(input, row, canEdit));
+      }
+      td.appendChild(input);
+      tr.appendChild(td);
+      legacyInputs.push(input);
+    });
+
+    return tr;
+  }
+
+  function renderTables(data) {
+    legacyInputs = [];
+    legacyOptions = data.legacy_options || [];
+
+    Object.keys(TABLES).forEach(function (name) {
+      const config = TABLES[name];
+      const body = document.getElementById(config.body);
+      body.textContent = "";
+      (data[config.key] || []).forEach(function (row) {
+        body.appendChild(buildRow(name, config, row, data.can_edit));
+      });
+    });
+  }
+
+  function clearTables() {
+    legacyInputs = [];
+    Object.keys(TABLES).forEach(function (name) {
+      document.getElementById(TABLES[name].body).textContent = "";
+    });
+  }
+
+  function legacyUrl(input) {
+    return legacyUrlTemplate.replace(
+      "/TABLE/0/",
+      "/" + input.dataset.exTable + "/" + input.dataset.exSlot + "/"
+    );
   }
 
   // ---- load -------------------------------------------------------------
   function load() {
     setStatus("Cargando…");
-    inputs.forEach(function (input) { input.disabled = true; });
+    titleInputs.forEach(function (input) { input.disabled = true; });
+    clearTables();
 
     fetch(titlesUrl, {
       credentials: "same-origin",
@@ -55,25 +209,35 @@
         return response.json();
       })
       .then(function (data) {
-        inputs.forEach(function (input) {
+        titleInputs.forEach(function (input) {
           const value = data.titles[input.dataset.exField] || "";
           input.value = value;
           lastSaved.set(input, value.trim());
           input.disabled = !data.can_edit;
           clearInvalid(input);
         });
+        renderTables(data);
         setStatus(data.can_edit ? "" : "Solo lectura");
-        const first = inputs.find(function (input) { return !input.disabled; });
+        const first = titleInputs.find(function (input) { return !input.disabled; });
         if (first) first.focus();
       })
       .catch(function () {
-        setStatus("No se pudieron cargar los títulos", "error");
+        setStatus("No se pudieron cargar los datos", "error");
       });
   }
 
   // ---- autosave -----------------------------------------------------------
   function save(input) {
-    const value = input.value.trim();
+    const isLegacyRow = Boolean(input.dataset.exTable);
+    let value = input.value.trim();
+
+    // a legacy cannot be left empty: it goes back to the one that was saved
+    if (isLegacyRow && input.dataset.exField === "legacy" && value === "") {
+      input.value = lastSaved.get(input) || "";
+      syncSelect(input);
+      clearInvalid(input);
+      return;
+    }
     if (value === lastSaved.get(input)) return;
 
     pending += 1;
@@ -81,7 +245,8 @@
 
     chain = chain.then(function () {
       const body = new URLSearchParams({ field: input.dataset.exField, value: value });
-      return fetch(updateUrl, {
+      const url = isLegacyRow ? legacyUrl(input) : updateUrl;
+      return fetch(url, {
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -93,18 +258,27 @@
         .then(function (response) {
           return response.json().catch(function () { return {}; }).then(function (data) {
             if (!response.ok) throw new Error(data.error || "No se pudo guardar");
+
+            // the server may clean the value (02:30, 7, the default of an empty field)
+            if (typeof data.value === "string") {
+              if (input.value.trim() === value) input.value = data.value;
+              value = data.value;
+            }
             lastSaved.set(input, value);
             clearInvalid(input);
+            if (isLegacyRow && document.activeElement !== input) syncSelect(input);
           });
         })
         .catch(function (error) {
+          lastError = error.message;
           markInvalid(input, error.message);
         })
         .then(function () {
           pending -= 1;
           if (pending === 0) {
-            const failed = inputs.some(function (i) { return i.classList.contains("is-invalid"); });
-            setStatus(failed ? "Error al guardar" : "Guardado", failed ? "error" : "");
+            const failed = allInputs().some(function (i) { return i.classList.contains("is-invalid"); });
+            setStatus(failed ? (lastError || "Error al guardar") : "Guardado", failed ? "error" : "");
+            if (!failed) lastError = "";
           }
         });
     });
@@ -121,10 +295,10 @@
   }
 
   function flushAll() {
-    inputs.forEach(flush);
+    allInputs().forEach(flush);
   }
 
-  inputs.forEach(function (input) {
+  titleInputs.forEach(function (input) {
     input.addEventListener("input", function () { schedule(input); });
     input.addEventListener("focusout", function () { flush(input); });
   });
@@ -160,7 +334,7 @@
     if (checking) return;
     setBusy(true);
     setStatus("Verificando…");
-    flushAll(); // the titles being typed are saved before the Excel is made
+    flushAll(); // what is being typed is saved before the Excel is made
 
     chain
       .then(function () {

@@ -12,6 +12,7 @@
 <dialog id="ex-modal" class="ex-modal" aria-labelledby="ex-title"
         data-titles-url="{% url 'exports:titles' project_id=project.pk pk=matrix.pk %}"
         data-update-url="{% url 'exports:title_update' project_id=project.pk pk=matrix.pk %}"
+        data-legacy-url="{% url 'exports:legacy_update' project_id=project.pk pk=matrix.pk table='TABLE' slot=0 %}"
         data-check-url="{% url 'exports:check' project_id=project.pk pk=matrix.pk %}">
   <div class="ex-box">
     <header class="ex-head">
@@ -47,6 +48,34 @@
         <input class="ex-input" id="ex-f-notes-subtitle" type="text" maxlength="150" autocomplete="off"
                data-ex-field="important_notes_subtitle" disabled
                placeholder="595705 REQ SVA - INTEGRACION DE PROOVEDOR LOOKOUT A PROCESO GLOBEX | CRM CORPORATIVO">
+      </div>
+
+      <h3 class="ex-section ex-section--spaced">Tablas por legado</h3>
+
+      <div class="ex-tables">
+        <table class="ex-table">
+          <caption class="ex-caption">Eventos por legado</caption>
+          <thead>
+            <tr>
+              <th scope="col">LEGADO</th>
+              <th scope="col"># Eventos</th>
+              <th scope="col"># Hrs:M</th>
+            </tr>
+          </thead>
+          <tbody id="ex-events-body"></tbody>
+        </table>
+
+        <table class="ex-table">
+          <caption class="ex-caption">Defectos por legado</caption>
+          <thead>
+            <tr>
+              <th scope="col">LEGADO</th>
+              <th scope="col"># Defectos</th>
+              <th scope="col"># Días Atención</th>
+            </tr>
+          </thead>
+          <tbody id="ex-defects-body"></tbody>
+        </table>
       </div>
 
       <p class="ex-hint">Se descarga una copia de la plantilla con los datos de esta matriz. La plantilla original no se modifica.</p>
