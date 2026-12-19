@@ -18,3 +18,8 @@ media/
 .DS_Store
 test/
 media/
+.env.docker-test
+.env.docker-test
+wheels/
+Dockerfile.local
+docker-compose.local.yml
