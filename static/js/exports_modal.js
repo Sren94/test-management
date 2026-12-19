@@ -7,9 +7,11 @@
 
   const titlesUrl = modal.dataset.titlesUrl;
   const updateUrl = modal.dataset.updateUrl;
+  const statusUrl = modal.dataset.statusUrl;
   const legacyUrlTemplate = modal.dataset.legacyUrl; // ".../legacy/TABLE/0/update/"
   const checkUrl = modal.dataset.checkUrl;
   const statusEl = document.getElementById("ex-status");
+  const statusSelect = document.getElementById("ex-f-status");
   const downloadLink = document.getElementById("ex-download");
   const alertBox = document.getElementById("ex-alert");
   const alertText = document.getElementById("ex-alert-text");
@@ -19,6 +21,7 @@
   const titleInputs = Array.from(modal.querySelectorAll("[data-ex-field]"));
   let legacyInputs = [];
   let legacyOptions = [];
+  let lastStatus = ""; // general status known by the server
 
   const OTHER = "__other__";
 
@@ -85,6 +88,16 @@
       el.classList.remove("is-invalid");
       el.removeAttribute("title");
     });
+  }
+
+  // after every save: when nothing is pending, tell if all went well
+  function finishSave() {
+    if (pending !== 0) return;
+    const failed = allInputs().concat([statusSelect]).some(function (el) {
+      return el.classList.contains("is-invalid");
+    });
+    setStatus(failed ? (lastError || "Error al guardar") : "Guardado", failed ? "error" : "");
+    if (!failed) lastError = "";
   }
 
   // ---- "by legacy" tables -----------------------------------------------------
@@ -194,10 +207,63 @@
     );
   }
 
+  // ---- general status -----------------------------------------------------------
+  function renderStatus(data) {
+    statusSelect.textContent = "";
+    (data.general_status_options || []).forEach(function (option) {
+      const el = document.createElement("option");
+      el.value = option.value;
+      el.textContent = option.label;
+      statusSelect.appendChild(el);
+    });
+    statusSelect.value = data.general_status;
+    lastStatus = data.general_status;
+    statusSelect.disabled = !data.can_edit;
+    clearInvalid(statusSelect);
+  }
+
+  function saveStatus() {
+    const value = statusSelect.value;
+    if (value === lastStatus) return;
+
+    pending += 1;
+    setStatus("Guardando…");
+
+    chain = chain.then(function () {
+      return fetch(statusUrl, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "X-CSRFToken": getCookie("csrftoken"),
+          Accept: "application/json",
+        },
+        body: new URLSearchParams({ value: value }),
+      })
+        .then(function (response) {
+          return response.json().catch(function () { return {}; }).then(function (data) {
+            if (!response.ok) throw new Error(data.error || "No se pudo guardar");
+            lastStatus = typeof data.value === "string" ? data.value : value;
+            clearInvalid(statusSelect);
+          });
+        })
+        .catch(function (error) {
+          lastError = error.message;
+          markInvalid(statusSelect, error.message);
+        })
+        .then(function () {
+          pending -= 1;
+          finishSave();
+        });
+    });
+  }
+
+  statusSelect.addEventListener("change", saveStatus);
+
   // ---- load -------------------------------------------------------------
   function load() {
     setStatus("Cargando…");
     titleInputs.forEach(function (input) { input.disabled = true; });
+    statusSelect.disabled = true;
     clearTables();
 
     fetch(titlesUrl, {
@@ -216,6 +282,7 @@
           input.disabled = !data.can_edit;
           clearInvalid(input);
         });
+        renderStatus(data);
         renderTables(data);
         setStatus(data.can_edit ? "" : "Solo lectura");
         const first = titleInputs.find(function (input) { return !input.disabled; });
@@ -275,11 +342,7 @@
         })
         .then(function () {
           pending -= 1;
-          if (pending === 0) {
-            const failed = allInputs().some(function (i) { return i.classList.contains("is-invalid"); });
-            setStatus(failed ? (lastError || "Error al guardar") : "Guardado", failed ? "error" : "");
-            if (!failed) lastError = "";
-          }
+          finishSave();
         });
     });
   }

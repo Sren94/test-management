@@ -11,10 +11,10 @@ from django.views import View
 from apps.matrix.models import MatrixStep
 from apps.matrix.views import MatrixAccessMixin
 
-from .forms import legacy_row_form, titles_field_form
+from .forms import general_status_form, legacy_row_form, titles_field_form
 from .managers import DEFAULT_LEGACIES, LEGACY_SLOTS, TITLE_FIELDS, normalize_legacy_value
 from .matrix_report import ReportBlocked, channel_groups, write_report
-from .models import ExportDefectsByLegacy, ExportEventsByLegacy, ExportTitles
+from .models import ExportDefectsByLegacy, ExportEventsByLegacy, ExportGeneralStatus, ExportTitles
 from .xlsx_writer import TemplateError
 
 TEMPLATE_NAME = "Plantilla.xlsx"  # lives in MEDIA_ROOT; it is only read, never modified
@@ -44,8 +44,8 @@ def sisap_folio(matrix) -> str:
 
 
 class TitlesView(MatrixAccessMixin, View):
-    """What the modal shows: the titles and the two "by legacy" tables (read: only needs to
-    see the project)."""
+    """What the modal shows: the titles, the general status and the two "by legacy" tables
+    (read: only needs to see the project)."""
 
     require_manage = False
 
@@ -54,6 +54,10 @@ class TitlesView(MatrixAccessMixin, View):
         return JsonResponse(
             {
                 "titles": ExportTitles.objects.viewer_data(matrix),
+                "general_status": ExportGeneralStatus.objects.viewer_data(matrix),
+                "general_status_options": [
+                    {"value": value, "label": label} for value, label in ExportGeneralStatus.Status.choices
+                ],
                 "events_by_legacy": ExportEventsByLegacy.objects.viewer_data(matrix),
                 "defects_by_legacy": ExportDefectsByLegacy.objects.viewer_data(matrix),
                 "legacy_options": [DEFAULT_LEGACIES[slot] for slot in LEGACY_SLOTS],
@@ -79,6 +83,21 @@ class TitleUpdateView(MatrixAccessMixin, View):
 
         ExportTitles.objects.update_field(matrix, field, form.cleaned_data[field])
         return JsonResponse({"ok": True})
+
+
+class GeneralStatusUpdateView(MatrixAccessMixin, View):
+    """Autosave of the general status (needs manage permission and an active matrix)."""
+
+    def post(self, request, *args, **kwargs):
+        matrix = self.get_matrix(active=True)
+
+        form = general_status_form(request.POST.get("value", ""))
+        if not form.is_valid():
+            return JsonResponse({"error": "Estatus no válido."}, status=400)
+
+        value = form.cleaned_data["status"]
+        ExportGeneralStatus.objects.update_status(matrix, value)
+        return JsonResponse({"ok": True, "value": value})
 
 
 class LegacyUpdateView(MatrixAccessMixin, View):

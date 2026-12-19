@@ -12,6 +12,7 @@
 <dialog id="ex-modal" class="ex-modal" aria-labelledby="ex-title"
         data-titles-url="{% url 'exports:titles' project_id=project.pk pk=matrix.pk %}"
         data-update-url="{% url 'exports:title_update' project_id=project.pk pk=matrix.pk %}"
+        data-status-url="{% url 'exports:status_update' project_id=project.pk pk=matrix.pk %}"
         data-legacy-url="{% url 'exports:legacy_update' project_id=project.pk pk=matrix.pk table='TABLE' slot=0 %}"
         data-check-url="{% url 'exports:check' project_id=project.pk pk=matrix.pk %}">
   <div class="ex-box">
@@ -48,6 +49,13 @@
         <input class="ex-input" id="ex-f-notes-subtitle" type="text" maxlength="150" autocomplete="off"
                data-ex-field="important_notes_subtitle" disabled
                placeholder="595705 REQ SVA - INTEGRACION DE PROOVEDOR LOOKOUT A PROCESO GLOBEX | CRM CORPORATIVO">
+      </div>
+
+      <h3 class="ex-section ex-section--spaced">Estatus general</h3>
+
+      <div class="ex-field">
+        <label class="ex-label" for="ex-f-status">Estatus</label>
+        <select class="ex-input ex-select ex-status-select" id="ex-f-status" disabled></select>
       </div>
 
       <h3 class="ex-section ex-section--spaced">Tablas por legado</h3>

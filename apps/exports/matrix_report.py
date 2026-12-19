@@ -1,14 +1,14 @@
-"""The whole report: the execution plan (title, events and defects by legacy, last executions
-and channels / regions), cases, events, defects, change requests and important notes of a
-matrix, each one in its sheet of the Excel template (cell by cell, so the charts of the
-template keep working)."""
+"""The whole report: the execution plan (title, general status, events and defects by legacy,
+last executions and channels / regions), cases, events, defects, change requests and important
+notes of a matrix, each one in its sheet of the Excel template (cell by cell, so the charts of
+the template keep working)."""
 
 import re
 
 from django.utils import timezone
 
 from .cases_sheet import cases_fill
-from .models import ExportDefectsByLegacy, ExportEventsByLegacy, ExportTitles
+from .models import ExportDefectsByLegacy, ExportEventsByLegacy, ExportGeneralStatus, ExportTitles
 from .xlsx_writer import SheetFill, TemplateError, fill_sheets
 
 PLAN_SHEET = "PlanEjecución"
@@ -19,6 +19,10 @@ NOTES_SHEET = "Notas importantes"
 
 # Execution plan: the title goes in B2 (rows 2 to 4 and columns B to W are merged there).
 PLAN_TITLE_CELL = (2, 1)
+
+# Execution plan: the general status goes in C10 (rows 10 to 13 of column C are merged in the
+# template, so the top cell is the one that holds the value).
+STATUS_CELL = (10, 2)
 
 # Execution plan: the two "by legacy" tables go in rows 12 to 15 (one row per legacy, in the
 # order of the modal). Defects: R = Legado, S = # Defectos, T = # Días Atención.
@@ -169,6 +173,15 @@ def time_value(text):
     return (int(match.group(1)) * 60 + int(match.group(2))) / 1440
 
 
+def general_status_text(matrix) -> str:
+    """The general status as the person reads it (FINALIZADO, DETENIDO, EN EJECUCIÓN)."""
+    value = ExportGeneralStatus.objects.viewer_data(matrix)
+    try:
+        return ExportGeneralStatus.Status(value).label
+    except ValueError:  # a value that is not in the list anymore
+        return str(value)
+
+
 def legacy_cells(matrix) -> dict:
     """The "Defectos por legado" and "Eventos por legado" tables of the modal, as cells of the
     execution plan: {(row, col): value}. The 4 rows of each table are always written; a row
@@ -227,9 +240,11 @@ def channel_groups(matrix) -> list:
 
 
 def plan_fill(matrix, titles) -> SheetFill:
-    """The execution plan sheet: the report title, the events and defects by legacy, the last
-    5 executions (today backwards) and the channels / regions of the cases."""
+    """The execution plan sheet: the report title, the general status, the events and defects
+    by legacy, the last 5 executions (today backwards) and the channels / regions of the
+    cases."""
     cells = {PLAN_TITLE_CELL: titles.execution_report_title if titles else ""}
+    cells[STATUS_CELL] = general_status_text(matrix)
     cells.update(legacy_cells(matrix))
 
     today = timezone.localdate()

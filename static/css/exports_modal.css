@@ -175,6 +175,11 @@
   box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
 }
 
+/* the general status list: not as wide as the titles */
+.ex-status-select {
+  max-width: 16rem;
+}
+
 /* ----- the two "by legacy" tables ----- */
 .ex-tables {
   display: grid;

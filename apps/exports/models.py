@@ -3,7 +3,12 @@ from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
 
-from .managers import ExportLegacyQuerySet, ExportTitlesQuerySet
+from .managers import (
+    DEFAULT_GENERAL_STATUS,
+    ExportGeneralStatusQuerySet,
+    ExportLegacyQuerySet,
+    ExportTitlesQuerySet,
+)
 
 HOURS_VALIDATOR = RegexValidator(r"^\d{1,3}:[0-5]\d$", "Usa el formato HH:MM, por ejemplo 02:30.")
 DAYS_VALIDATOR = RegexValidator(r"^\d{1,5}$", "Escribe solo números enteros, por ejemplo 3.")
@@ -30,6 +35,37 @@ class ExportTitles(models.Model):
 
     def __str__(self):
         return f"Títulos de exportación · matriz {self.matrix_id}"
+
+
+class ExportGeneralStatus(models.Model):
+    """The general status of the matrix, written in the execution plan of the Excel."""
+
+    class Status(models.TextChoices):
+        FINISHED = "FINISHED", "FINALIZADO"
+        STOPPED = "STOPPED", "DETENIDO"
+        RUNNING = "RUNNING", "EN EJECUCIÓN"
+
+    matrix = models.OneToOneField(
+        "matrix.Matrix",
+        on_delete=models.PROTECT,
+        related_name="export_general_status",
+    )
+    status = models.CharField(
+        "Estatus general",
+        max_length=10,
+        choices=Status.choices,
+        default=DEFAULT_GENERAL_STATUS,
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = ExportGeneralStatusQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "Estatus general"
+        verbose_name_plural = "Estatus general"
+
+    def __str__(self):
+        return f"{self.get_status_display()} · matriz {self.matrix_id}"
 
 
 class ExportLegacyRow(models.Model):

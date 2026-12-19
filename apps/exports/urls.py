@@ -16,6 +16,11 @@ urlpatterns = [
         name="title_update",
     ),
     path(
+        "matrices/<int:pk>/status/update/",
+        views.GeneralStatusUpdateView.as_view(),
+        name="status_update",
+    ),
+    path(
         "matrices/<int:pk>/legacy/<slug:table>/<int:slot>/update/",
         views.LegacyUpdateView.as_view(),
         name="legacy_update",

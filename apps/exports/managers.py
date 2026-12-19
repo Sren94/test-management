@@ -9,6 +9,9 @@ TITLE_FIELDS = (
     "important_notes_subtitle",
 )
 
+# The general status of a matrix: what it shows until a person chooses another one.
+DEFAULT_GENERAL_STATUS = "RUNNING"
+
 # The two "by legacy" tables have 4 rows per matrix. A row is identified by its slot (1 to 4);
 # until a row is edited it is not saved, and it shows the default legacy of its slot.
 LEGACY_SLOTS = (1, 2, 3, 4)
@@ -52,6 +55,22 @@ class ExportTitlesQuerySet(models.QuerySet):
         if field not in TITLE_FIELDS:
             raise ValueError(f"Field not editable: {field}")
         obj, _ = self.update_or_create(matrix=matrix, defaults={field: value})
+        return obj
+
+
+class ExportGeneralStatusQuerySet(models.QuerySet):
+    """The general status of a matrix (one row per matrix, created on the first save)."""
+
+    def of_matrix(self, matrix):
+        return self.filter(matrix=matrix)
+
+    def viewer_data(self, matrix):
+        """The saved status, or the default one when nothing is saved yet."""
+        row = self.of_matrix(matrix).first()
+        return row.status if row else DEFAULT_GENERAL_STATUS
+
+    def update_status(self, matrix, value):
+        obj, _ = self.update_or_create(matrix=matrix, defaults={"status": value})
         return obj
 
 

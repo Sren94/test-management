@@ -1,7 +1,7 @@
 from django.forms import modelform_factory
 
 from .managers import TITLE_FIELDS
-from .models import ExportTitles
+from .models import ExportGeneralStatus, ExportTitles
 
 
 def titles_field_form(field):
@@ -9,6 +9,11 @@ def titles_field_form(field):
     if field not in TITLE_FIELDS:
         raise ValueError(f"Field not editable: {field}")
     return modelform_factory(ExportTitles, fields=[field])
+
+
+def general_status_form(value):
+    """A form that validates the general status (it must be one of the choices)."""
+    return modelform_factory(ExportGeneralStatus, fields=["status"])({"status": value})
 
 
 def legacy_row_form(model, field, value, instance):
