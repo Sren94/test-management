@@ -5,12 +5,12 @@
   var FIELDS = [
     ["op", "OP", 250, false],
     ["os", "OS", 250, false],
-    ["curp", "CURP", 100, true],
-    ["dn", "DN", 100, true],
-    ["iccid", "ICCID", 100, true],
-    ["imei", "IMEI", 100, true],
-    ["sku", "SKU", 100, true],
-    ["rfc", "RFC", 100, true]
+    ["curp", "CURP", 250, true],
+    ["dn", "DN", 250, true],
+    ["iccid", "ICCID", 250, true],
+    ["imei", "IMEI", 250, true],
+    ["sku", "SKU", 250, true],
+    ["rfc", "RFC", 250, true]
   ];
   var SEARCH_FIELDS = ["dn", "iccid"]; // the search looks only here and in the case number
   var TITLES = { op: "Oferta primaria", os: "Oferta secundaria" };

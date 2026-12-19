@@ -215,8 +215,7 @@ class MatrixSupply(models.Model):
     """A supply (insumo) of a test case: the identifiers used to run it.
 
     A case can have several supplies. All the fields are optional because each case uses
-    a different combination of them. The identifiers hold up to 100 characters; the offers
-    (OP, OS) up to 250.
+    a different combination of them. Every field holds up to 250 characters.
     """
 
     case = models.ForeignKey(
@@ -225,12 +224,12 @@ class MatrixSupply(models.Model):
         related_name="supply_items",  # "supplies" is already the old text field of the case
         verbose_name="caso",
     )
-    curp = models.CharField("CURP", max_length=100, blank=True)
-    dn = models.CharField("DN", max_length=100, blank=True)
-    iccid = models.CharField("ICCID", max_length=100, blank=True)
-    imei = models.CharField("IMEI", max_length=100, blank=True)
-    sku = models.CharField("SKU", max_length=100, blank=True)
-    rfc = models.CharField("RFC", max_length=100, blank=True)
+    curp = models.CharField("CURP", max_length=250, blank=True)
+    dn = models.CharField("DN", max_length=250, blank=True)
+    iccid = models.CharField("ICCID", max_length=250, blank=True)
+    imei = models.CharField("IMEI", max_length=250, blank=True)
+    sku = models.CharField("SKU", max_length=250, blank=True)
+    rfc = models.CharField("RFC", max_length=250, blank=True)
     op = models.CharField("OP (Oferta primaria)", max_length=250, blank=True)
     os = models.CharField("OS (Oferta secundaria)", max_length=250, blank=True)
 

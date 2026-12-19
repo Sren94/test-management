@@ -5,12 +5,12 @@
   const FIELDS = [
     ["op", "OP (Oferta primaria)", 250, false],
     ["os", "OS (Oferta secundaria)", 250, false],
-    ["curp", "CURP", 100, true],
-    ["dn", "DN", 100, true],
-    ["iccid", "ICCID", 100, true],
-    ["imei", "IMEI", 100, true],
-    ["sku", "SKU", 100, true],
-    ["rfc", "RFC", 100, true],
+    ["curp", "CURP", 250, true],
+    ["dn", "DN", 250, true],
+    ["iccid", "ICCID", 250, true],
+    ["imei", "IMEI", 250, true],
+    ["sku", "SKU", 250, true],
+    ["rfc", "RFC", 250, true],
   ];
   const SEARCH_FIELDS = ["dn", "iccid"]; // the search looks only here and in the case number
   const SAVE_DELAY = 300; // ms after the last key
