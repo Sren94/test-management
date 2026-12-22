@@ -5,9 +5,9 @@ class MatrixChangeRequestQuerySet(models.QuerySet):
     def of_matrix(self, matrix):
         return self.filter(matrix=matrix)
 
-    def by_date(self):
-        """The latest start day first; inside a day, in the order the requests were created."""
-        return self.order_by("-start_date", "pk")
+    def in_creation_order(self):
+        """The change requests in the order they were created (the first one first), whatever their date."""
+        return self.order_by("pk")
 
 
 class MatrixChangeRequestManager(models.Manager.from_queryset(MatrixChangeRequestQuerySet)):
@@ -28,7 +28,7 @@ class MatrixChangeRequestManager(models.Manager.from_queryset(MatrixChangeReques
                 "end_date": change.end_date.isoformat() if change.end_date else "",
                 "solution_time": change.solution_time,
             }
-            for change in self.of_matrix(matrix).by_date()
+            for change in self.of_matrix(matrix).in_creation_order()
         ]
 
     def create_for(self, matrix, **values):

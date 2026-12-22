@@ -69,12 +69,6 @@
     area.style.height = area.scrollHeight + 2 + "px";
   }
 
-  // The saved change requests: the latest start day first; inside a day, in the order they were created.
-  function byDate(a, b) {
-    if (a.start_date !== b.start_date) return a.start_date < b.start_date ? 1 : -1;
-    return a.id - b.id;
-  }
-
   function mount(root, config) {
     const editable = Boolean(config.editable);
     const options = config.options || {};
@@ -164,7 +158,10 @@
     }
 
     function render() {
-      const saved = changes.filter((item) => item.id !== null).sort(byDate);
+      // The saved change requests come from the server in the order they were created
+      // (whatever their date), and the new ones are added at the end: the order is the one
+      // they were inserted in.
+      const saved = changes.filter((item) => item.id !== null);
       const drafts = changes.filter((item) => item.id === null); // the new rows stay at the end
       const shown = [...saved, ...drafts];
       tbody.innerHTML = shown.length ? shown.map(rowHtml).join("") : emptyRow();

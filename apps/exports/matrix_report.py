@@ -284,11 +284,14 @@ def notes_fill(matrix, titles) -> SheetFill:
 def report_fills(matrix) -> list:
     """Every sheet of the report, in the order they are written.
 
+    Events, defects and change requests go in the order they were created (the first one
+    first), whatever their date, like in the pages.
+
     Raises ReportBlocked (before anything is written) when the data is not ready."""
     titles = ExportTitles.objects.filter(matrix=matrix).first()
-    events = matrix.events.order_by("-start_date", "pk")
-    defects = matrix.defects.order_by("-start_date", "pk")
-    changes = matrix.change_requests.order_by("-start_date", "pk")
+    events = matrix.events.order_by("pk")
+    defects = matrix.defects.order_by("pk")
+    changes = matrix.change_requests.order_by("pk")
     return [
         plan_fill(matrix, titles),
         cases_fill(matrix),

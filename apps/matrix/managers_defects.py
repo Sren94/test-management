@@ -5,9 +5,9 @@ class MatrixDefectQuerySet(models.QuerySet):
     def of_matrix(self, matrix):
         return self.filter(matrix=matrix)
 
-    def by_date(self):
-        """The latest start day first; inside a day, in the order the defects were created."""
-        return self.order_by("-start_date", "pk")
+    def in_creation_order(self):
+        """The defects in the order they were created (the first one first), whatever their date."""
+        return self.order_by("pk")
 
 
 class MatrixDefectManager(models.Manager.from_queryset(MatrixDefectQuerySet)):
@@ -29,7 +29,7 @@ class MatrixDefectManager(models.Manager.from_queryset(MatrixDefectQuerySet)):
                 "solution_time": defect.solution_time,
                 "priority": defect.priority,
             }
-            for defect in self.of_matrix(matrix).by_date()
+            for defect in self.of_matrix(matrix).in_creation_order()
         ]
 
     def create_for(self, matrix, **values):
