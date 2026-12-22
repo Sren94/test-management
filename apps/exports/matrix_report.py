@@ -263,9 +263,11 @@ def plan_fill(matrix, titles) -> SheetFill:
 
 
 def notes_fill(matrix, titles) -> SheetFill:
-    """Only the notes of TODAY, plus today's date and the titles in the merged cells above."""
+    """Only the notes of TODAY, plus today's date and the titles in the merged cells above.
+
+    The notes go in the order they were created (the first one first), like in the page."""
     today = timezone.localdate()
-    notes = matrix.notes.filter(date=today).order_by("-pk")
+    notes = matrix.notes.filter(date=today).order_by("pk")
     return SheetFill(
         NOTES_SHEET,
         [note_row(note) for note in notes],
