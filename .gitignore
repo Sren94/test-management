@@ -23,3 +23,5 @@ media/
 wheels/
 Dockerfile.local
 docker-compose.local.yml
+.env.tunnel
+docker-compose.tunnel.yml
