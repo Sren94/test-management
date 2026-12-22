@@ -5,9 +5,9 @@ class MatrixEventQuerySet(models.QuerySet):
     def of_matrix(self, matrix):
         return self.filter(matrix=matrix)
 
-    def by_date(self):
-        """The latest start day first; inside a day, in the order the events were created."""
-        return self.order_by("-start_date", "pk")
+    def in_creation_order(self):
+        """The events in the order they were created (the first one first), whatever their date."""
+        return self.order_by("pk")
 
 
 class MatrixEventManager(models.Manager.from_queryset(MatrixEventQuerySet)):
@@ -31,7 +31,7 @@ class MatrixEventManager(models.Manager.from_queryset(MatrixEventQuerySet)):
                 "end_time": event.end_time,
                 "total_time": event.total_time,
             }
-            for event in self.of_matrix(matrix).by_date()
+            for event in self.of_matrix(matrix).in_creation_order()
         ]
 
     def create_for(self, matrix, **values):

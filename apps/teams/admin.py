@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from apps.projects.models import Project
+
 from .models import Membership, Role, RoleName, Team
 
 # Names the code relies on: they cannot be renamed or deleted from the admin.
@@ -32,11 +34,24 @@ class MembershipInline(admin.TabularInline):
     extra = 1
 
 
+class ProjectLinkInline(admin.TabularInline):
+    """The projects of the team: a read-only list with a link to each one."""
+
+    model = Project
+    fields = ("sisap_folio", "name", "is_active")
+    readonly_fields = fields
+    extra = 0
+    max_num = 0
+    can_delete = False
+    show_change_link = True
+    verbose_name_plural = "Proyectos del equipo"
+
+
 @admin.register(Team)
 class TeamAdmin(admin.ModelAdmin):
     list_display = ("name", "is_active")
     search_fields = ("name",)
-    inlines = [MembershipInline]
+    inlines = [MembershipInline, ProjectLinkInline]
 
 
 @admin.register(Membership)
